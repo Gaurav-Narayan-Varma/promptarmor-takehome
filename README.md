@@ -46,6 +46,17 @@ npm test
 
 Nothing else is needed: without `DATABASE_URL`, it uses an embedded Postgres stored in `.data/`.
 
+### Databases
+
+Hosted data lives in one Neon project with two branches, so local work can't touch the live demo:
+
+| Branch | Used by | Where the connection string lives |
+|---|---|---|
+| `main` | The production deployment | Vercel, Production environment only |
+| `dev` | Local development | Vercel, Development environment, pulled into `.env.local` (git-ignored) |
+
+With access to the Vercel project, run `vercel link`, then `vercel env pull .env.local`, to use the `dev` branch locally. Preview deployments have no database connected and fall back to temporary storage.
+
 | Variable | Effect |
 |---|---|
 | `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
