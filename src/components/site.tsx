@@ -5,15 +5,16 @@ import { ThemeToggle } from "./theme";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-20 border-b border-line/60 bg-page/80 backdrop-blur-md">
+    <header className="sticky top-0 z-20 border-b border-line/60 bg-page/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <Logo href="/" />
-        <nav className="flex items-center gap-5 text-sm font-medium" aria-label="Site">
-          <Link href="/#features" className="hidden text-muted hover:text-ink sm:inline">Features</Link>
-          <Link href="/#how" className="hidden text-muted hover:text-ink sm:inline">How it works</Link>
-          <Link href="/#control" className="hidden text-muted hover:text-ink sm:inline">Security</Link>
+        <nav className="flex items-center gap-3 text-sm sm:gap-5 font-medium" aria-label="Site">
+          {[["Teams", "/#teams"], ["Features", "/#features"], ["How it works", "/#how"], ["Customers", "/#customers"], ["Security", "/#control"]].map(([label, href]) => (
+            <Link key={label} href={href} className="hidden text-muted hover:text-ink md:inline">{label}</Link>
+          ))}
           <ThemeToggle />
-          <Link href="/login" className="btn btn-primary">Sign in</Link>
+          <Link href="/login" className="whitespace-nowrap hover:underline">Log in</Link>
+          <Link href="/signup" className="btn btn-primary rounded-full! px-4!">Sign up</Link>
         </nav>
       </div>
     </header>
@@ -22,7 +23,7 @@ export function SiteHeader() {
 
 const COLUMNS: [string, [string, string][]][] = [
   ["Product", [["Pre-screening", "/#pre-screening"], ["Review queue", "/#queue"], ["Live monitoring", "/#monitoring"], ["Audit log", "/#audit"]]],
-  ["Teams", [["Compliance", "/#workspace"], ["Marketing", "/#intake"], ["Affiliate partners", "/#versions"]]],
+  ["Teams", [["Compliance", "/#teams"], ["Marketing", "/#checker"], ["Affiliate partners", "/#control"], ["Customers", "/#customers"]]],
   ["Resources", [["Try the checker", "/#checker"], ["How it works", "/#how"], ["Security", "/#control"], ["Sign in", "/login"]]],
   ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"]]],
 ];
@@ -49,7 +50,7 @@ export function SiteFooter() {
           <p>© 2026 Obsequio</p>
           <Status />
         </div>
-        <p className="mt-4 max-w-3xl text-xs leading-5 text-muted">Screening results help reviewers and are not legal advice. ClearPath Financial is a fictional company, and this site is a product demo.</p>
+        <p className="mt-4 max-w-3xl text-xs leading-5 text-muted">Screening results help reviewers and are not legal advice. This site is a product demo. ClearPath Financial and the other customers shown are fictional, and their stories are examples.</p>
       </div>
     </footer>
   );

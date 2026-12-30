@@ -5,7 +5,9 @@ import type { Role, User } from "@/lib/domain";
 import { getDb, type Db } from "./db";
 import { account, rateLimit, session, user, verification } from "./schema";
 
-const hosts = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL].filter((h) => !!h) as string[];
+/** Sign-in works only on these addresses. The second is the original one, kept so old links still work. */
+const SITES = ["obsequio-app.vercel.app", "promptarmor-takehome.vercel.app"];
+const hosts = process.env.VERCEL ? [...SITES, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL].filter((h) => !!h) as string[] : [];
 
 const create = (db: Db) =>
   betterAuth({
