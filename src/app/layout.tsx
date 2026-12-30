@@ -12,7 +12,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${calSans.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${calSans.variable} antialiased`} data-theme="dark" suppressHydrationWarning>
+      <head>
+        {/* Runs before first paint, so a saved light theme never flashes dark. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("theme")==="light")document.documentElement.dataset.theme="light"}catch{}` }} />
+      </head>
       <body>{children}</body>
     </html>
   );

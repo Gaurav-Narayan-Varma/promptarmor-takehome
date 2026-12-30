@@ -18,7 +18,7 @@ export function LiveDemo() {
   const { product, channel } = SAMPLES[n];
   const found = useMemo(() => (body.trim() ? scan({ body, product, channel }) : []), [body, product, channel]);
   return (
-    <div className="panel overflow-hidden text-left shadow-xl shadow-gray-900/5">
+    <div className="panel overflow-hidden text-left shadow-xl shadow-black/10">
       <div className="flex flex-wrap items-center gap-1 border-b border-line bg-canvas px-4 py-2.5">
         <span className="mr-2 text-sm text-muted">Try an example:</span>
         {SAMPLES.map((s, i) => (

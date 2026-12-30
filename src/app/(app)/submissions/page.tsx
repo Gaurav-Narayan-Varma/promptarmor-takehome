@@ -62,7 +62,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
         <div className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-subtle p-1">
           {(Object.keys(views) as View[]).map((v) => (
             <button key={v} aria-pressed={view === v} onClick={() => { setView(v); setPicked(new Set()); }}
-              className="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted hover:text-ink aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-xs">
+              className="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink aria-pressed:shadow-xs">
               {views[v][0]} <span className="ml-1 font-normal tabular-nums">{views[v][1].length}</span>
             </button>
           ))}

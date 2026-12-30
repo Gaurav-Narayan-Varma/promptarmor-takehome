@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Diff } from "@/components/copy";
 import { LiveDemo } from "@/components/live-demo";
+import { ThemeToggle } from "@/components/theme";
 import { LaneChip } from "@/components/ui";
 import type { Lane } from "@/lib/domain";
 
@@ -21,12 +22,13 @@ const Card = ({ title, text, children }: { title: string; text: string; children
 
 export default function Landing() {
   return (
-    <div className="bg-subtle">
+    <div className="bg-page">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
         <Link href="/" className="font-cal text-xl tracking-wide">ClearPath Review</Link>
         <nav className="flex items-center gap-5 text-sm font-medium" aria-label="Site">
           <a href="#how" className="hidden text-muted hover:text-ink sm:inline">How it works</a>
           <a href="#control" className="hidden text-muted hover:text-ink sm:inline">Control</a>
+          <ThemeToggle />
           <Link href="/login" className="btn btn-primary">Sign in</Link>
         </nav>
       </header>
@@ -66,7 +68,7 @@ export default function Landing() {
         </section>
 
         <section id="control" className="scroll-mt-6 py-12">
-          <div className="rounded-2xl bg-ink px-6 py-10 text-white sm:px-12 sm:py-14">
+          <div className="rounded-2xl border border-line bg-panel px-6 py-10 sm:px-12 sm:py-14">
             <h2 className="max-w-xl font-cal text-3xl text-balance sm:text-4xl">Automation finds problems. People make the call.</h2>
             <dl className="mt-10 grid gap-8 sm:grid-cols-3">
               {[
@@ -74,7 +76,7 @@ export default function Landing() {
                 ["Affiliate copy isn’t trusted", "Hidden text and instructions aimed at an automated reviewer are flagged as high severity."],
                 ["The record can’t be rewritten", "Each decision is logged with who, when, and which version, and exports to CSV."],
               ].map(([t, d]) => (
-                <div key={t}><dt className="font-medium">{t}</dt><dd className="mt-1.5 text-sm leading-6 text-gray-300">{d}</dd></div>
+                <div key={t}><dt className="font-medium">{t}</dt><dd className="mt-1.5 text-sm leading-6 text-muted">{d}</dd></div>
               ))}
             </dl>
           </div>

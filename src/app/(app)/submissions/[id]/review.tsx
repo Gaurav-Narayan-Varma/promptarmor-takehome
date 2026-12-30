@@ -67,7 +67,7 @@ export function Review({ id }: { id: string }) {
           <StatusChip value={s.status} />
           {s.status === "in_review" && <>{reviewer && <><LaneChip value={s.lane} /><span className="text-muted">Risk <b className="text-ink tabular-nums">{s.riskScore}</b></span></>}<span className="text-muted">Due <Due iso={s.dueAt} /></span></>}
           {reviewer && s.status === "in_review" && (
-            <select className="rounded-md border border-line bg-white px-2 py-1.5" aria-label="Reviewer" value={s.assignee ?? ""} disabled={busy}
+            <select className="rounded-md border border-line bg-control px-2 py-1.5" aria-label="Reviewer" value={s.assignee ?? ""} disabled={busy}
               onChange={(e) => act(`/submissions/${s.id}/assign`, { assignee: e.target.value || null })}>
               <option value="">Unassigned</option>
               {USERS.filter((u) => u.role === "reviewer").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}

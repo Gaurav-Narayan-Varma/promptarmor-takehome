@@ -3,16 +3,52 @@
 @theme {
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-cal: var(--font-cal-sans), var(--font-inter), sans-serif;
+  /* Dark is the default. The light values below replace these. */
+  --color-page: #0a0a0a;
+  --color-canvas: #171717;
+  --color-subtle: #1f1f1f;
+  --color-emphasis: #2e2e2e;
+  --color-panel: #121212;
+  --color-control: #1a1a1a;
+  --color-selected: #363636;
+  --color-line: #2e2e2e;
+  --color-line-strong: #4a4a4a;
+  --color-ink: #f5f5f5;
+  --color-muted: #a3a3a3;
+  --color-brand: #fafafa;
+  --color-brand-dark: #d4d4d4;
+  --color-brand-soft: #232323;
+  --color-on-brand: #111111;
+  --color-ok: #86efac;
+  --color-ok-soft: #12301d;
+  --color-high: #fca5a5;
+  --color-high-soft: #451717;
+  --color-medium: #fdba74;
+  --color-medium-soft: #40250d;
+  --color-low: #d4d4d4;
+  --color-low-soft: #2a2a2a;
+}
+
+:root {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-page: #f3f4f6;
   --color-canvas: #f9fafb;
   --color-subtle: #f3f4f6;
   --color-emphasis: #e5e7eb;
   --color-panel: #ffffff;
+  --color-control: #ffffff;
+  --color-selected: #ffffff;
   --color-line: #e5e7eb;
+  --color-line-strong: #d1d5db;
   --color-ink: #111827;
   --color-muted: #5b6472;
   --color-brand: #111827;
   --color-brand-dark: #374151;
   --color-brand-soft: #f3f4f6;
+  --color-on-brand: #ffffff;
   --color-ok: #14532d;
   --color-ok-soft: #dcfce7;
   --color-high: #991b1b;
@@ -33,9 +69,9 @@ body {
 }
 @layer components {
   .panel { @apply rounded-xl border border-line bg-panel; }
-  .field { @apply w-full rounded-[10px] border border-line bg-white px-3 py-2 text-sm shadow-xs hover:border-gray-300; }
-  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-[10px] border border-line bg-white px-3 py-1.5 text-sm font-medium whitespace-nowrap shadow-xs hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
+  .field { @apply w-full rounded-[10px] border border-line bg-control px-3 py-2 text-sm shadow-xs hover:border-line-strong; }
+  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-[10px] border border-line bg-control px-3 py-1.5 text-sm font-medium whitespace-nowrap shadow-xs hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply border-brand bg-brand text-on-brand hover:bg-brand-dark; }
   .btn-danger { @apply text-high hover:border-high/30 hover:bg-high-soft; }
   .th { @apply px-4 py-2.5 text-left text-xs font-medium text-muted; }
   .td { @apply px-4 py-3 align-top text-sm; }

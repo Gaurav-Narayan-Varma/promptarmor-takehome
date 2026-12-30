@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { User } from "@/lib/domain";
 import { authClient, hardNavigate } from "./auth-client";
+import { ThemeToggle } from "./theme";
 import { UserProvider, useApi, useUser } from "./client";
 
 const REVIEWER: [string, string, LucideIcon][] = [
@@ -48,12 +49,13 @@ function Frame({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className="flex items-center gap-2.5 md:mt-auto md:px-2">
-          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-medium text-white">{user.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
+        <div className="flex items-center gap-2.5 md:mt-auto md:gap-1.5 md:pl-2">
+          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-medium text-on-brand">{user.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
           <div className="hidden min-w-0 flex-1 md:block">
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-muted">{user.title}</p>
           </div>
+          <ThemeToggle />
           <button onClick={signOut} aria-label="Sign out" title="Sign out" className="cursor-pointer rounded-md p-1.5 text-muted hover:bg-emphasis hover:text-ink"><LogOut className="size-4" aria-hidden /></button>
         </div>
       </aside>
