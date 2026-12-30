@@ -1,9 +1,10 @@
-import type { Channel, Product } from "@/lib/domain";
+import { hashPassword } from "better-auth/crypto";
+import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
 import { compareLive } from "@/lib/live-check";
 import { assess, dueDate } from "@/lib/risk";
 import { scan } from "@/lib/rules";
 import type { Db } from "./db";
-import { events, findings, liveChecks, submissions, versions } from "./schema";
+import { account, events, findings, liveChecks, submissions, user, versions } from "./schema";
 
 const HOUR = 3_600_000;
 
@@ -72,7 +73,19 @@ const HISTORY: [string, Product, Channel, string | null, string][] = [
   ["Card benefits social post", "credit_card", "paid_social", null, CARD_OK],
 ];
 
+/** Separate from the sample submissions, so databases seeded before login existed get accounts too. */
+async function seedAccounts(db: Db) {
+  const existing = new Set((await db.select({ id: user.id }).from(user)).map((u) => u.id));
+  for (const u of USERS.filter((u) => !existing.has(u.id))) {
+    await db.insert(user).values({ ...u, emailVerified: true });
+    await db.insert(account).values({
+      id: `credential-${u.id}`, accountId: u.id, userId: u.id, providerId: "credential", password: await hashPassword(DEMO_PASSWORD),
+    });
+  }
+}
+
 export async function seed(db: Db) {
+  await seedAccounts(db);
   if (await db.query.submissions.findFirst()) return;
   const now = Date.now();
   const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR);

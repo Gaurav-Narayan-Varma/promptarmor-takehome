@@ -1,26 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-canvas: #f5f7f6;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-cal: var(--font-cal-sans), var(--font-inter), sans-serif;
+  --color-canvas: #f9fafb;
+  --color-subtle: #f3f4f6;
+  --color-emphasis: #e5e7eb;
   --color-panel: #ffffff;
-  --color-line: #dce3e0;
-  --color-ink: #14211d;
-  --color-muted: #55645f;
-  --color-brand: #0c5a4c;
-  --color-brand-dark: #08443a;
-  --color-brand-soft: #e2f0ec;
-  --color-high: #a3211b;
-  --color-high-soft: #fbe7e5;
-  --color-medium: #855000;
-  --color-medium-soft: #fdf0d9;
-  --color-low: #41556b;
-  --color-low-soft: #e8edf3;
+  --color-line: #e5e7eb;
+  --color-ink: #111827;
+  --color-muted: #5b6472;
+  --color-brand: #111827;
+  --color-brand-dark: #374151;
+  --color-brand-soft: #f3f4f6;
+  --color-ok: #14532d;
+  --color-ok-soft: #dcfce7;
+  --color-high: #991b1b;
+  --color-high-soft: #fee2e2;
+  --color-medium: #7c3a0a;
+  --color-medium-soft: #ffedd5;
+  --color-low: #374151;
+  --color-low-soft: #f3f4f6;
 }
 
 body {
-  background: var(--color-canvas);
+  background: var(--color-panel);
   color: var(--color-ink);
 }
 :focus-visible {
@@ -28,11 +32,11 @@ body {
   outline-offset: 2px;
 }
 @layer components {
-  .panel { @apply rounded-lg border border-line bg-panel; }
-  .field { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm; }
-  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-md border border-line bg-white px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50; }
+  .panel { @apply rounded-xl border border-line bg-panel; }
+  .field { @apply w-full rounded-[10px] border border-line bg-white px-3 py-2 text-sm shadow-xs hover:border-gray-300; }
+  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-[10px] border border-line bg-white px-3 py-1.5 text-sm font-medium whitespace-nowrap shadow-xs hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
-  .btn-danger { @apply border-high/40 text-high hover:bg-high-soft; }
+  .btn-danger { @apply text-high hover:border-high/30 hover:bg-high-soft; }
   .th { @apply px-4 py-2.5 text-left text-xs font-medium text-muted; }
   .td { @apply px-4 py-3 align-top text-sm; }
 }

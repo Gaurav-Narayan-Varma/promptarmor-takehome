@@ -1,7 +1,8 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { createContext, useContext } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
-import { USERS, type User } from "@/lib/domain";
+import type { User } from "@/lib/domain";
+import { hardNavigate } from "./auth-client";
 import type * as svc from "@/server/service";
 
 /** What a value looks like after a trip through JSON. */
@@ -14,30 +15,22 @@ export type MonitorItem = Result<typeof svc.monitoring>[number];
 export type Insights = Result<typeof svc.insights>;
 export type AuditItem = Result<typeof svc.auditLog>[number];
 
-const KEY = "demo-user";
-const subscribe = (cb: () => void) => {
-  window.addEventListener("demo-user", cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    window.removeEventListener("demo-user", cb);
-    window.removeEventListener("storage", cb);
-  };
-};
+const UserContext = createContext<User | null>(null);
+export const UserProvider = UserContext.Provider;
+/** The signed-in user, read from the session by the app layout. */
 export function useUser(): User {
-  const id = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY), () => null);
-  return USERS.find((u) => u.id === id) ?? USERS[0];
-}
-export function setUser(id: string) {
-  localStorage.setItem(KEY, id);
-  window.dispatchEvent(new Event("demo-user"));
+  const user = useContext(UserContext);
+  if (!user) throw new Error("useUser needs the signed-in app layout");
+  return user;
 }
 
-export async function api<T = { ok: true }>(user: User, path: string, body?: unknown): Promise<T> {
+export async function api<T = { ok: true }>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "x-demo-user": user.id, "content-type": "application/json" },
+    headers: { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (r.status === 401) hardNavigate("/login"); // session expired
   const data = await r.json().catch(() => null);
   if (!r.ok) throw new Error(data?.error ?? "Couldn't reach the server. Try again.");
   return data;
@@ -45,6 +38,6 @@ export async function api<T = { ok: true }>(user: User, path: string, body?: unk
 
 export function useApi<T>(path: string | null, config?: SWRConfiguration<T, Error>) {
   const user = useUser();
-  // Keyed by user, so switching persona never shows someone else's cached data.
-  return useSWR<T, Error>(path && [path, user.id], () => api<T>(user, path!), config);
+  // Keyed by user, so a new sign-in never shows someone else's cached data.
+  return useSWR<T, Error>(path && [path, user.id], () => api<T>(path!), config);
 }

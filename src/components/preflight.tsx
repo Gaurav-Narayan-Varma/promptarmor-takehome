@@ -10,7 +10,7 @@ export function Preflight({ input }: { input: ScanInput }) {
     <section className="panel p-4" aria-live="polite">
       <h2 className="text-sm font-semibold">Before you submit</h2>
       {!found ? <p className="mt-2 text-sm text-muted">Policy checks appear here as you write.</p>
-      : !found.length ? <p className="mt-2 text-sm text-brand">No policy issues found. A reviewer still makes the final decision.</p>
+      : !found.length ? <p className="mt-2 text-sm text-ok">No policy issues found. A reviewer still makes the final decision.</p>
       : (
         <>
           <p className="mt-1 text-sm text-muted">Fixing these now usually saves a round of review.</p>

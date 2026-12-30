@@ -22,14 +22,14 @@ export default function Submit() {
   const partnerId = user.partnerId ?? (channel === "affiliate" ? partner || null : null);
   const input = useMemo(() => ({ body, product, channel, partnerId }), [body, product, channel, partnerId]);
 
-  if (user.role !== "submitter") return <p className="text-sm text-muted">Reviewers can’t submit copy. Switch to a marketing or affiliate persona in the top right.</p>;
+  if (user.role !== "submitter") return <p className="text-sm text-muted">Reviewers can’t submit copy. Sign in with a marketing or affiliate account to do that.</p>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const r = await api<{ id: number }>(user, "/submissions", {
+      const r = await api<{ id: number }>("/submissions", {
         ...input, title, assetUrl: assetUrl.trim() || null, goLiveAt: goLive ? new Date(goLive).toISOString() : null,
       });
       router.push(`/submissions/${r.id}`);

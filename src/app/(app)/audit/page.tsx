@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useApi, useUser, type AuditItem } from "@/components/client";
+import { useApi, type AuditItem } from "@/components/client";
 import { ReviewerOnly } from "@/components/shell";
 import { ErrorNote, Loading, PageHead, dateTime } from "@/components/ui";
 import { partnerName, userName } from "@/lib/domain";
@@ -11,7 +11,6 @@ export default function Page() {
 }
 
 function Audit() {
-  const user = useUser();
   const { data, error } = useApi<AuditItem[]>("/audit");
   const [q, setQ] = useState("");
   const [problem, setProblem] = useState("");
@@ -21,7 +20,7 @@ function Audit() {
 
   async function download() {
     setProblem("");
-    const r = await fetch("/api/audit.csv", { headers: { "x-demo-user": user.id } }).catch(() => null);
+    const r = await fetch("/api/audit.csv").catch(() => null);
     if (!r?.ok) return setProblem("The export failed. Try again.");
     const url = URL.createObjectURL(await r.blob());
     Object.assign(document.createElement("a"), { href: url, download: "clearpath-audit.csv" }).click();

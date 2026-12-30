@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
 import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, userName, type User } from "@/lib/domain";
+import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as svc from "./service";
 
@@ -38,10 +39,11 @@ app.get("/health", async (c) => {
   return c.json({ ok: true, ephemeral: isEphemeral() });
 });
 
-// Demo identity: a persona picked in the UI. This is not authentication (see README).
+app.on(["GET", "POST"], "/auth/*", async (c) => (await getAuth()).handler(c.req.raw));
+
 app.use("*", async (c, next) => {
-  const user = USERS.find((u) => u.id === c.req.header("x-demo-user"));
-  if (!user) return c.json({ error: "Unknown user." }, 401);
+  const user = await sessionUser(c.req.raw.headers);
+  if (!user) return c.json({ error: "Sign in to continue." }, 401);
   c.set("user", user);
   await next();
 });

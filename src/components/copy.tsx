@@ -80,7 +80,7 @@ export function Diff({ before, after }: { before: string; after: string }) {
         <span key={i}>
           {p.removed && <del className="bg-high-soft text-high">{reveal(p.removed)}</del>}
           {p.removed && p.added && " "}
-          {p.added && <ins className="bg-brand-soft text-brand no-underline">{reveal(p.added)}</ins>}
+          {p.added && <ins className="bg-ok-soft text-ok no-underline">{reveal(p.added)}</ins>}
           {reveal(p.same)}
         </span>
       ))}

@@ -37,7 +37,7 @@ export function Review({ id }: { id: string }) {
     setBusy(true);
     setProblem("");
     try {
-      await api(user, path, body);
+      await api(path, body);
       return true;
     } catch (e) {
       setProblem((e as Error).message);
@@ -54,10 +54,10 @@ export function Review({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/" className="text-sm text-muted hover:underline">Back to {reviewer ? "queue" : "my submissions"}</Link>
+      <Link href="/submissions" className="text-sm text-muted hover:underline">Back to {reviewer ? "queue" : "my submissions"}</Link>
       <div className="mt-2 mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{s.title}</h1>
+          <h1 className="font-cal text-xl tracking-wide">{s.title}</h1>
           <p className="mt-1 text-sm text-muted">
             {LABELS[s.product]}, {LABELS[s.channel]}{s.partnerId && `, ${partnerName(s.partnerId)}`}. Submitted by {userName(s.submittedBy)}.
             {s.assetUrl && <> <a href={s.assetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand underline">Open creative</a></>}
@@ -83,7 +83,7 @@ export function Review({ id }: { id: string }) {
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 text-sm">
               <h2 className="mr-auto font-semibold">Copy</h2>
               {s.versions.length > 1 && s.versions.map((v) => (
-                <button key={v.id} className="btn px-2! py-1! text-xs! aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand" aria-pressed={v === version}
+                <button key={v.id} className="btn px-2! py-1! text-xs! aria-pressed:bg-emphasis" aria-pressed={v === version}
                   onClick={() => { setShown(v.number); setActive(null); }}>Version {v.number}</button>
               ))}
               {previous && <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" className="accent-brand" checked={compare} onChange={(e) => setCompare(e.target.checked)} />Show changes</label>}
@@ -188,7 +188,6 @@ function Decide({ s, busy, act }: { s: Detail; busy: boolean; act: (path: string
 }
 
 function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Promise<unknown> }) {
-  const user = useUser();
   const [text, setText] = useState(body);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -197,7 +196,7 @@ function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Pr
     setBusy(true);
     setError("");
     try {
-      await api(user, `/submissions/${s.id}/versions`, { body: text, expectedVersion: s.currentVersion });
+      await api(`/submissions/${s.id}/versions`, { body: text, expectedVersion: s.currentVersion });
       await onDone();
     } catch (e) {
       setError((e as Error).message);

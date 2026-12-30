@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { DEMO_PASSWORD, USERS } from "@/lib/domain";
 
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
 vi.stubEnv("ANTHROPIC_API_KEY", "");
@@ -7,12 +8,19 @@ vi.stubEnv("DATABASE_URL", "");
 const { app } = await import("@/server/api");
 const { getDb } = await import("@/server/db");
 
-const call = async (user: string, path: string, body?: unknown) => {
-  const r = await app.request(`/api${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "x-demo-user": user, "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+const cookies = new Map<string, string>();
+const post = (path: string, body: unknown, cookie = "") =>
+  app.request(`http://localhost:3000/api${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://localhost:3000", cookie },
+    body: JSON.stringify(body),
   });
+const signIn = (id: string, password = DEMO_PASSWORD) =>
+  post("/auth/sign-in/email", { email: USERS.find((u) => u.id === id)?.email ?? id, password });
+
+const call = async (user: string | null, path: string, body?: unknown) => {
+  const cookie = (user && cookies.get(user)) || "";
+  const r = body === undefined ? await app.request(`http://localhost:3000/api${path}`, { headers: { cookie } }) : await post(path, body, cookie);
   const text = await r.text();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { status: r.status, text, json: (text.startsWith("{") || text.startsWith("[") ? JSON.parse(text) : null) as any };
@@ -25,7 +33,44 @@ const create = async (o = {}, user = "maya") => (await call(user, "/submissions"
 const decide = (id: number, decision: string, version = 1, note = "") =>
   call("priya", `/submissions/${id}/decision`, { version, decision, note });
 
-beforeAll(() => getDb());
+beforeAll(async () => {
+  await getDb();
+  for (const u of USERS) {
+    const r = await signIn(u.id);
+    expect(r.status).toBe(200);
+    cookies.set(u.id, r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "));
+  }
+});
+
+describe("login", () => {
+  it("rejects bad credentials the same way for known and unknown emails", async () => {
+    const wrong = await signIn("priya", "not-the-password");
+    const unknown = await signIn("nobody@example.com");
+    expect([wrong.status, unknown.status]).toEqual([401, 401]);
+    expect(await wrong.json()).toEqual(await unknown.json());
+  });
+
+  it("has no public sign-up", async () => {
+    const r = await post("/auth/sign-up/email", { name: "X", email: "x@example.com", password: "long-enough-pw", role: "reviewer" });
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect((await signIn("x@example.com", "long-enough-pw")).status).toBe(401);
+  });
+
+  it("does not let someone promote themselves", async () => {
+    await post("/auth/update-user", { role: "reviewer", partnerId: null }, cookies.get("jordan"));
+    expect((await call("jordan", "/audit")).status).toBe(403);
+  });
+
+  it("ignores a forged identity and ends the session on sign-out", async () => {
+    const forged = await app.request("http://localhost:3000/api/submissions", { headers: { "x-demo-user": "priya", cookie: "better-auth.session_token=priya.fake" } });
+    expect(forged.status).toBe(401);
+    const cookie = (await signIn("tom")).headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const get = () => app.request("http://localhost:3000/api/audit", { headers: { cookie } });
+    expect((await get()).status).toBe(200);
+    await post("/auth/sign-out", {}, cookie);
+    expect((await get()).status).toBe(401);
+  });
+});
 
 describe("review workflow", () => {
   it("runs submit → confirm → request changes → resubmit → approve", async () => {
@@ -103,7 +148,7 @@ describe("access", () => {
     ] as const) {
       expect((await call("maya", path, body)).status, path).toBe(403);
     }
-    expect((await call("nobody", "/submissions")).status).toBe(401);
+    expect((await call(null, "/submissions")).status).toBe(401);
   });
 
   it("rejects script links and escapes formulas in the export", async () => {

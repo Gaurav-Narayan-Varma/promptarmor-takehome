@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, useApi, useUser, type MonitorItem } from "@/components/client";
+import { api, useApi, type MonitorItem } from "@/components/client";
 import { Diff } from "@/components/copy";
 import { ReviewerOnly } from "@/components/shell";
 import { Chip, ErrorNote, Loading, PageHead, SeverityChip, relative } from "@/components/ui";
 import { LABELS, partnerName } from "@/lib/domain";
 
 const RESULT = {
-  match: ["bg-brand-soft text-brand", "Matches approval"],
+  match: ["bg-ok-soft text-ok", "Matches approval"],
   drift: ["bg-medium-soft text-medium", "Wording changed"],
   violation: ["bg-high-soft text-high", "New violation"],
 } as const;
@@ -46,7 +46,6 @@ function Monitoring() {
 }
 
 function Check({ item, refresh }: { item: MonitorItem; refresh: () => Promise<unknown> }) {
-  const user = useUser();
   const { data } = useApi<{ versions: { body: string }[] }>(`/submissions/${item.id}`);
   const [live, setLive] = useState("");
   const [reason, setReason] = useState("");
@@ -56,7 +55,7 @@ function Check({ item, refresh }: { item: MonitorItem; refresh: () => Promise<un
     setBusy(true);
     setError("");
     try {
-      await api(user, path, body);
+      await api(path, body);
       setLive("");
       await refresh();
     } catch (e) {
@@ -87,7 +86,7 @@ function Check({ item, refresh }: { item: MonitorItem; refresh: () => Promise<un
           </form>
         </div>
       )}
-      {last?.result === "match" && <p className="text-sm text-brand">The last check matched the approved copy.</p>}
+      {last?.result === "match" && <p className="text-sm text-ok">The last check matched the approved copy.</p>}
     </div>
   );
 }

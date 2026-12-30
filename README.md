@@ -28,7 +28,7 @@ The brief didn't list features. These are the seven I chose:
 
 ## Try it
 
-Use the **Demo as** menu to switch people.
+From the landing page, choose **Try the demo** and pick a demo account. Sign out to switch. Every demo account uses the password `clearpath-demo`.
 
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
 2. Open the **Fast lane** tab and approve the clean items together.
@@ -40,7 +40,7 @@ Use the **Demo as** menu to switch people.
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000, with sample data
+npm run dev     # http://localhost:3000, with sample data and demo accounts
 npm test
 ```
 
@@ -60,15 +60,17 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 | Variable | Effect |
 |---|---|
 | `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
+| `BETTER_AUTH_SECRET` | Signs login sessions. **Required in production** (`openssl rand -base64 32`). Development has a built-in fallback |
 | `ANTHROPIC_API_KEY` | Turns on AI screening (`claude-opus-5-6`, which requires 30-day data retention). Without it, submissions are labelled "Rules only" |
 
 ## How it's built
 
-Next.js (App Router), a Hono API mounted at `/api`, Drizzle, and Postgres.
+Next.js (App Router), a Hono API mounted at `/api`, Better Auth, Drizzle, and Postgres.
 
 ```
 src/lib/rules.ts       Policy rules. Pure, so the browser and server run the same checks
 src/lib/risk.ts        Risk score, lanes, due dates, approval gate
+src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
@@ -79,11 +81,13 @@ Decisions worth knowing about:
 - **Submitted copy is untrusted.** Affiliates have a reason to manipulate an automated reviewer. Hidden text and embedded instructions are flagged as high severity, the model receives copy as data, it can only add findings, and any quote it returns must really appear in the copy.
 - **Failure means more review, not less.** If AI screening fails, the item stays out of the fast lane and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
+- **Roles come from the session.** A request can't set its own role or partner, and there is no public sign-up, because an account decides who can approve marketing.
 - **The audit log is append-only in the database**, enforced by a trigger as well as the API.
 
 ## Assumptions and limits
 
-- The **Demo as** menu is not authentication. Anyone can pick any person. Real use needs SSO, with roles and partner IDs taken from the session.
+- The demo accounts share a public password, shown on the login page. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
+- There is no password reset or screen for managing accounts yet.
 - The rules and citations are a realistic starting set, not legal advice. Compliance counsel should own them.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.

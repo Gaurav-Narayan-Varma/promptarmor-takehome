@@ -38,13 +38,18 @@ export interface User {
   partnerId?: string;
 }
 
-// Demo personas. Replace with SSO before real use (see README).
-export const USERS: User[] = [
-  { id: "priya", name: "Priya Shah", role: "reviewer", title: "Compliance reviewer" },
-  { id: "tom", name: "Tom Alvarez", role: "reviewer", title: "Compliance reviewer" },
-  { id: "maya", name: "Maya Chen", role: "submitter", title: "Growth marketing" },
-  { id: "jordan", name: "Jordan Lee", role: "submitter", title: "Affiliate, LendFinder", partnerId: "lendfinder" },
+/**
+ * The team directory, and the accounts created with the sample data. Names in the
+ * audit log come from here. Who is signed in comes from the session, never this list.
+ */
+export const USERS: (User & { email: string })[] = [
+  { id: "priya", name: "Priya Shah", email: "priya@clearpath.example", role: "reviewer", title: "Compliance reviewer" },
+  { id: "tom", name: "Tom Alvarez", email: "tom@clearpath.example", role: "reviewer", title: "Compliance reviewer" },
+  { id: "maya", name: "Maya Chen", email: "maya@clearpath.example", role: "submitter", title: "Growth marketing" },
+  { id: "jordan", name: "Jordan Lee", email: "jordan@lendfinder.example", role: "submitter", title: "Affiliate, LendFinder", partnerId: "lendfinder" },
 ];
+/** Public on purpose: it only opens the sample accounts above, and the login page shows it. */
+export const DEMO_PASSWORD = "clearpath-demo";
 
 export type PartnerTier = "low" | "medium" | "high";
 export const PARTNERS: { id: string; name: string; tier: PartnerTier }[] = [

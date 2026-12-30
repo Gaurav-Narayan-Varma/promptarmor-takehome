@@ -1,47 +1,78 @@
 "use client";
+import { ChartNoAxesColumn, FilePlus2, Inbox, LogOut, Radar, ScrollText, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { USERS } from "@/lib/domain";
-import { setUser, useApi, useUser } from "./client";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import type { User } from "@/lib/domain";
+import { authClient, hardNavigate } from "./auth-client";
+import { UserProvider, useApi, useUser } from "./client";
 
-const REVIEWER = [["/", "Queue"], ["/monitoring", "Live monitoring"], ["/insights", "Insights"], ["/audit", "Audit log"]];
-const SUBMITTER = [["/", "My submissions"], ["/submit", "New submission"]];
+const REVIEWER: [string, string, LucideIcon][] = [
+  ["/submissions", "Queue", Inbox],
+  ["/monitoring", "Live monitoring", Radar],
+  ["/insights", "Insights", ChartNoAxesColumn],
+  ["/audit", "Audit log", ScrollText],
+];
+const SUBMITTER: [string, string, LucideIcon][] = [
+  ["/submissions", "My submissions", Inbox],
+  ["/submit", "New submission", FilePlus2],
+];
 
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ user, children }: { user: User; children: React.ReactNode }) {
+  return <UserProvider value={user}><Frame>{children}</Frame></UserProvider>;
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
   const user = useUser();
   const path = usePathname();
-  const router = useRouter();
+  const [error, setError] = useState(false);
   const { data: health } = useApi<{ ephemeral: boolean }>("/health", { revalidateOnFocus: false });
+  const nav = user.role === "reviewer" ? REVIEWER : SUBMITTER;
+  const current = (href: string) => (path === href || path.startsWith(`${href}/`) ? "page" : undefined);
+
+  async function signOut() {
+    const r = await authClient.signOut().catch(() => null);
+    if (!r || r.error) return setError(true);
+    hardNavigate("/login");
+  }
+
   return (
-    <>
-      <header className="border-b border-line bg-panel">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-6">
-          <Link href="/" className="font-semibold tracking-tight text-brand">ClearPath <span className="font-normal text-muted">Marketing Review</span></Link>
-          <nav className="flex flex-1 gap-1 overflow-x-auto" aria-label="Main">
-            {(user.role === "reviewer" ? REVIEWER : SUBMITTER).map(([href, label]) => (
-              <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
-                className="rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium aria-[current=page]:text-brand">
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <label className="flex items-center gap-2 text-sm text-muted">
-            Demo as
-            <select className="rounded-md border border-line bg-white px-2 py-1.5 text-ink" value={user.id}
-              onChange={(e) => { setUser(e.target.value); router.push("/"); }}>
-              {USERS.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.title})</option>)}
-            </select>
-          </label>
+    <div className="min-h-dvh md:flex">
+      <aside className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-canvas px-4 py-2.5 md:h-dvh md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:border-r md:border-b-0 md:px-3 md:py-4">
+        <Link href="/submissions" className="font-cal text-lg tracking-wide md:px-2">ClearPath Review</Link>
+        <nav aria-label="Main" className="hidden md:mt-5 md:block">
+          {nav.map(([href, label, Icon]) => (
+            <Link key={href} href={href} aria-current={current(href)}
+              className="mb-0.5 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium text-low hover:bg-subtle hover:text-ink aria-[current=page]:bg-emphasis aria-[current=page]:text-ink">
+              <Icon className="size-4" aria-hidden />{label}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2.5 md:mt-auto md:px-2">
+          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-medium text-white">{user.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
+          <div className="hidden min-w-0 flex-1 md:block">
+            <p className="truncate text-sm font-medium">{user.name}</p>
+            <p className="truncate text-xs text-muted">{user.title}</p>
+          </div>
+          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="cursor-pointer rounded-md p-1.5 text-muted hover:bg-emphasis hover:text-ink"><LogOut className="size-4" aria-hidden /></button>
         </div>
-      </header>
-      {health?.ephemeral && (
-        <p className="bg-medium-soft px-4 py-2 text-center text-sm text-medium">Demo storage: changes can reset at any time because no database is connected.</p>
-      )}
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>
-    </>
+      </aside>
+      <div className="min-w-0 flex-1 pb-20 md:pb-0">
+        {error && <p role="alert" className="bg-high-soft px-4 py-2 text-sm text-high">Couldn’t sign you out. Try again.</p>}
+        {health?.ephemeral && <p className="bg-medium-soft px-4 py-2 text-center text-sm text-medium">Temporary storage: changes can reset at any time because no database is connected.</p>}
+        <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">{children}</main>
+      </div>
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-canvas md:hidden">
+        {nav.map(([href, label, Icon]) => (
+          <Link key={href} href={href} aria-current={current(href)} className="flex flex-1 flex-col items-center gap-1 py-2.5 text-xs text-muted aria-[current=page]:font-medium aria-[current=page]:text-ink">
+            <Icon className="size-5" aria-hidden />{label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 
 export function ReviewerOnly({ children }: { children: React.ReactNode }) {
-  return useUser().role === "reviewer" ? children : <p className="text-sm text-muted">This page is for compliance reviewers. Switch persona in the top right.</p>;
+  return useUser().role === "reviewer" ? children : <p className="text-sm text-muted">This page is for compliance reviewers.</p>;
 }

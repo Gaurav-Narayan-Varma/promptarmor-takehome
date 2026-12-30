@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Shell } from "@/components/shell";
+import { Cal_Sans, Inter } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const calSans = Cal_Sans({ variable: "--font-cal-sans", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "ClearPath Marketing Review",
-  description: "Submit, screen, and approve marketing copy for ClearPath Financial.",
+  title: "ClearPath Review: marketing compliance without the backlog",
+  description: "Screen, review, and approve loan, card, and mortgage marketing in one place, from first draft to live page.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-      <body>
-        <Shell>{children}</Shell>
-      </body>
+    <html lang="en" className={`${inter.variable} ${calSans.variable} antialiased`}>
+      <body>{children}</body>
     </html>
   );
 }
