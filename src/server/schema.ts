@@ -1,0 +1,110 @@
+import { integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import type { AiStatus, Channel, FindingStatus, Lane, Product, Severity, Status } from "@/lib/domain";
+import type { LiveResult } from "@/lib/live-check";
+import type { RawFinding } from "@/lib/rules";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+export const submissions = pgTable("submissions", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  product: text("product").$type<Product>().notNull(),
+  channel: text("channel").$type<Channel>().notNull(),
+  partnerId: text("partner_id"),
+  assetUrl: text("asset_url"),
+  submittedBy: text("submitted_by").notNull(),
+  assignee: text("assignee"),
+  status: text("status").$type<Status>().notNull().default("in_review"),
+  currentVersion: integer("current_version").notNull().default(1),
+  riskScore: integer("risk_score").notNull().default(0),
+  lane: text("lane").$type<Lane>().notNull().default("standard"),
+  goLiveAt: ts("go_live_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  /** When the current version entered the queue. */
+  submittedAt: ts("submitted_at").notNull().defaultNow(),
+  dueAt: ts("due_at").notNull(),
+  decidedAt: ts("decided_at"),
+});
+
+export const versions = pgTable("versions", {
+  id: serial("id").primaryKey(),
+  submissionId: integer("submission_id").notNull().references(() => submissions.id),
+  number: integer("number").notNull(),
+  body: text("body").notNull(),
+  aiStatus: text("ai_status").$type<AiStatus>().notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const findings = pgTable("findings", {
+  id: serial("id").primaryKey(),
+  versionId: integer("version_id").notNull().references(() => versions.id),
+  source: text("source").$type<"rules" | "ai">().notNull(),
+  ruleId: text("rule_id").notNull(),
+  severity: text("severity").$type<Severity>().notNull(),
+  title: text("title").notNull(),
+  quote: text("quote"),
+  rationale: text("rationale").notNull(),
+  suggestion: text("suggestion").notNull(),
+  citation: text("citation").notNull(),
+  status: text("status").$type<FindingStatus>().notNull().default("open"),
+  resolution: text("resolution"),
+});
+
+/** Append-only. The API has no route that updates or deletes these, and a trigger blocks it too. */
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  submissionId: integer("submission_id").notNull().references(() => submissions.id),
+  version: integer("version").notNull(),
+  actor: text("actor").notNull(),
+  type: text("type").notNull(),
+  detail: text("detail").notNull().default(""),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const liveChecks = pgTable("live_checks", {
+  id: serial("id").primaryKey(),
+  submissionId: integer("submission_id").notNull().references(() => submissions.id),
+  version: integer("version").notNull(),
+  liveBody: text("live_body").notNull(),
+  result: text("result").$type<LiveResult>().notNull(),
+  findings: jsonb("findings").$type<RawFinding[]>().notNull(),
+  checkedBy: text("checked_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const DDL = `
+CREATE TABLE IF NOT EXISTS submissions (
+  id serial PRIMARY KEY, title text NOT NULL, product text NOT NULL, channel text NOT NULL,
+  partner_id text, asset_url text, submitted_by text NOT NULL, assignee text,
+  status text NOT NULL DEFAULT 'in_review', current_version integer NOT NULL DEFAULT 1,
+  risk_score integer NOT NULL DEFAULT 0, lane text NOT NULL DEFAULT 'standard',
+  go_live_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
+  submitted_at timestamptz NOT NULL DEFAULT now(), due_at timestamptz NOT NULL, decided_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS versions (
+  id serial PRIMARY KEY, submission_id integer NOT NULL REFERENCES submissions(id),
+  number integer NOT NULL, body text NOT NULL, ai_status text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (submission_id, number)
+);
+CREATE TABLE IF NOT EXISTS findings (
+  id serial PRIMARY KEY, version_id integer NOT NULL REFERENCES versions(id), source text NOT NULL,
+  rule_id text NOT NULL, severity text NOT NULL, title text NOT NULL, quote text, rationale text NOT NULL,
+  suggestion text NOT NULL, citation text NOT NULL, status text NOT NULL DEFAULT 'open', resolution text
+);
+CREATE TABLE IF NOT EXISTS events (
+  id serial PRIMARY KEY, submission_id integer NOT NULL REFERENCES submissions(id), version integer NOT NULL,
+  actor text NOT NULL, type text NOT NULL, detail text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS live_checks (
+  id serial PRIMARY KEY, submission_id integer NOT NULL REFERENCES submissions(id), version integer NOT NULL,
+  live_body text NOT NULL, result text NOT NULL, findings jsonb NOT NULL, checked_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS submissions_status_due ON submissions (status, due_at);
+CREATE INDEX IF NOT EXISTS findings_version ON findings (version_id);
+CREATE INDEX IF NOT EXISTS events_submission ON events (submission_id);
+CREATE OR REPLACE FUNCTION events_append_only() RETURNS trigger AS $$
+BEGIN RAISE EXCEPTION 'events is append-only'; END $$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER events_no_change BEFORE UPDATE OR DELETE ON events
+  FOR EACH ROW EXECUTE FUNCTION events_append_only();
+`;

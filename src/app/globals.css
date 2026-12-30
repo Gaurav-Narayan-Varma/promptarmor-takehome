@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-canvas: #f5f7f6;
+  --color-panel: #ffffff;
+  --color-line: #dce3e0;
+  --color-ink: #14211d;
+  --color-muted: #55645f;
+  --color-brand: #0c5a4c;
+  --color-brand-dark: #08443a;
+  --color-brand-soft: #e2f0ec;
+  --color-high: #a3211b;
+  --color-high-soft: #fbe7e5;
+  --color-medium: #855000;
+  --color-medium-soft: #fdf0d9;
+  --color-low: #41556b;
+  --color-low-soft: #e8edf3;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+@layer components {
+  .panel { @apply rounded-lg border border-line bg-panel; }
+  .field { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm; }
+  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-md border border-line bg-white px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
+  .btn-danger { @apply border-high/40 text-high hover:bg-high-soft; }
+  .th { @apply px-4 py-2.5 text-left text-xs font-medium text-muted; }
+  .td { @apply px-4 py-3 align-top text-sm; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,80 @@
+# ClearPath Marketing Review
+
+A review workspace for ClearPath Financial's compliance marketing team. It replaces the Excel and email process for approving loan, card, and mortgage prequalification copy, including copy from affiliates.
+
+## The idea
+
+Review slows down for three reasons, so the product goes after each one:
+
+| Why it's slow | What the product does |
+|---|---|
+| Copy arrives with obvious problems and bounces back and forth | Submitters see policy issues, with replacement wording, before they submit |
+| Every item gets the same attention | Risk scoring sorts work into priority, standard, and fast lanes. Clean, low-risk copy can be approved in a batch |
+| Reviewers retype the same feedback and re-read whole documents | Confirmed findings become the feedback note, dismissals carry over to the next version, and diffs show only what changed |
+
+A person makes every decision. Automation can flag copy or change its lane, but never approve it.
+
+## Core features
+
+The brief didn't list features. These are the seven I chose:
+
+1. **Structured intake** with checks that run as you type
+2. **Automated pre-screening**: 20 policy rules, plus optional AI screening for problems that keywords miss
+3. **Risk-based queue** with due dates, assignment, and fast lane batch approval
+4. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
+5. **Versions and resubmission** with diffs and remembered dismissals
+6. **Live copy monitoring** that compares what a partner is running with what was approved, and can revoke approval
+7. **Audit log and insights**: an append-only history, CSV export, and throughput metrics calculated from it
+
+## Try it
+
+Use the **Demo as** menu to switch people.
+
+1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
+2. Open the **Fast lane** tab and approve the clean items together.
+3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
+4. In **Live monitoring**, open *QuickCash loan offer page*, which changed after approval.
+5. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
+
+## Run it
+
+```bash
+npm install
+npm run dev     # http://localhost:3000, with sample data
+npm test
+```
+
+Nothing else is needed: without `DATABASE_URL`, it uses an embedded Postgres stored in `.data/`.
+
+| Variable | Effect |
+|---|---|
+| `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
+| `ANTHROPIC_API_KEY` | Turns on AI screening (`claude-opus-5-6`, which requires 30-day data retention). Without it, submissions are labelled "Rules only" |
+
+## How it's built
+
+Next.js (App Router), a Hono API mounted at `/api`, Drizzle, and Postgres.
+
+```
+src/lib/rules.ts       Policy rules. Pure, so the browser and server run the same checks
+src/lib/risk.ts        Risk score, lanes, due dates, approval gate
+src/server/api.ts      Hono routes, validation, role checks
+src/server/service.ts  Workflow and transactions
+src/server/ai.ts       AI screening
+```
+
+Decisions worth knowing about:
+
+- **Submitted copy is untrusted.** Affiliates have a reason to manipulate an automated reviewer. Hidden text and embedded instructions are flagged as high severity, the model receives copy as data, it can only add findings, and any quote it returns must really appear in the copy.
+- **Failure means more review, not less.** If AI screening fails, the item stays out of the fast lane and the reviewer is told.
+- **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
+- **The audit log is append-only in the database**, enforced by a trigger as well as the API.
+
+## Assumptions and limits
+
+- The **Demo as** menu is not authentication. Anyone can pick any person. Real use needs SSO, with roles and partner IDs taken from the session.
+- The rules and citations are a realistic starting set, not legal advice. Compliance counsel should own them.
+- Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
+- Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.
+- Due dates use clock hours, not business hours.
+- There are no email or Slack notifications yet.

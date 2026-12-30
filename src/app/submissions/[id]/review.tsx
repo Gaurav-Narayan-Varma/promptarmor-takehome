@@ -1,0 +1,251 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { api, useApi, useUser, type Detail, type Finding, type ListItem } from "@/components/client";
+import { Diff, MarkedCopy } from "@/components/copy";
+import { Preflight } from "@/components/preflight";
+import { Due, ErrorNote, LaneChip, Loading, SeverityChip, StatusChip, dateTime } from "@/components/ui";
+import { LABELS, USERS, partnerName, userName } from "@/lib/domain";
+import { approvalBlocker } from "@/lib/risk";
+
+const EVENT: Record<string, string> = {
+  submitted: "submitted", resubmitted: "resubmitted", approved: "approved", rejected: "rejected",
+  changes_requested: "requested changes", confirmed_finding: "confirmed a finding", dismissed_finding: "dismissed a finding",
+  reopened_finding: "reopened a finding", assigned: "assigned this to", comment: "commented",
+  live_check: "checked the live copy", approval_revoked: "revoked approval",
+};
+
+export function Review({ id }: { id: string }) {
+  const user = useUser();
+  const { data: s, error, mutate } = useApi<Detail>(`/submissions/${id}`, {
+    refreshInterval: (d) => (d?.versions.at(-1)?.aiStatus === "pending" ? 3000 : 0),
+  });
+  const [shown, setShown] = useState<number | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [active, setActive] = useState<number | null>(null);
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!s) return <Loading error={error} />;
+
+  const current = s.versions.at(-1)!;
+  const version = s.versions.find((v) => v.number === shown) ?? current;
+  const previous = s.versions.find((v) => v.number === version.number - 1);
+  const reviewer = user.role === "reviewer";
+  const canJudge = reviewer && s.status === "in_review" && version === current;
+
+  async function act(path: string, body: unknown) {
+    setBusy(true);
+    setProblem("");
+    try {
+      await api(user, path, body);
+      return true;
+    } catch (e) {
+      setProblem((e as Error).message);
+      return false;
+    } finally {
+      await mutate();
+      setBusy(false);
+    }
+  }
+  const pick = (fid: number) => {
+    setActive(fid);
+    document.getElementById(`finding-${fid}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+
+  return (
+    <>
+      <Link href="/" className="text-sm text-muted hover:underline">Back to {reviewer ? "queue" : "my submissions"}</Link>
+      <div className="mt-2 mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{s.title}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {LABELS[s.product]}, {LABELS[s.channel]}{s.partnerId && `, ${partnerName(s.partnerId)}`}. Submitted by {userName(s.submittedBy)}.
+            {s.assetUrl && <> <a href={s.assetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand underline">Open creative</a></>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <StatusChip value={s.status} />
+          {s.status === "in_review" && <>{reviewer && <><LaneChip value={s.lane} /><span className="text-muted">Risk <b className="text-ink tabular-nums">{s.riskScore}</b></span></>}<span className="text-muted">Due <Due iso={s.dueAt} /></span></>}
+          {reviewer && s.status === "in_review" && (
+            <select className="rounded-md border border-line bg-white px-2 py-1.5" aria-label="Reviewer" value={s.assignee ?? ""} disabled={busy}
+              onChange={(e) => act(`/submissions/${s.id}/assign`, { assignee: e.target.value || null })}>
+              <option value="">Unassigned</option>
+              {USERS.filter((u) => u.role === "reviewer").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+      {problem && <div className="mb-4"><ErrorNote>{problem}</ErrorNote></div>}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_420px]">
+        <div className="min-w-0 space-y-6">
+          <section className="panel">
+            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 text-sm">
+              <h2 className="mr-auto font-semibold">Copy</h2>
+              {s.versions.length > 1 && s.versions.map((v) => (
+                <button key={v.id} className="btn px-2! py-1! text-xs! aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand" aria-pressed={v === version}
+                  onClick={() => { setShown(v.number); setActive(null); }}>Version {v.number}</button>
+              ))}
+              {previous && <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" className="accent-brand" checked={compare} onChange={(e) => setCompare(e.target.checked)} />Show changes</label>}
+            </div>
+            <div className="p-5">
+              {compare && previous ? <Diff before={previous.body} after={version.body} />
+                : <MarkedCopy body={version.body} items={version.findings.filter((f) => f.status !== "dismissed")} active={active} onPick={(f) => pick(f as number)} />}
+            </div>
+          </section>
+          {!reviewer && s.status === "changes_requested" && <Revise key={current.id} s={s} body={current.body} onDone={() => { setShown(null); return mutate(); }} />}
+          <History s={s} busy={busy} comment={(text) => act(`/submissions/${s.id}/comments`, { text })} />
+        </div>
+
+        <div className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          {canJudge && <Decide key={current.id} s={s} busy={busy} act={act} />}
+          <section className="panel">
+            <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+              <h2 className="text-sm font-semibold">Findings <span className="font-normal text-muted tabular-nums">{version.findings.length}</span></h2>
+              <AiNote status={version.aiStatus} retry={canJudge && s.aiEnabled ? () => act(`/submissions/${s.id}/ai`, {}) : undefined} />
+            </div>
+            {!version.findings.length && <p className="p-4 text-sm text-muted">Automated checks found nothing.{canJudge && " Read the copy before deciding."}</p>}
+            <ul className="divide-y divide-line">
+              {version.findings.map((f) => (
+                <FindingRow key={f.id} f={f} active={active === f.id} busy={busy} canJudge={canJudge} onPick={() => setActive(f.id)}
+                  resolve={(status, reason) => act(`/findings/${f.id}`, { status, reason })} />
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function AiNote({ status, retry }: { status: string; retry?: () => void }) {
+  const text = { pending: "AI screening…", done: "Rules and AI", failed: "Rules only, AI failed", skipped: "Rules only" }[status];
+  return (
+    <span className="text-xs text-muted">{text}{(status === "failed" || status === "skipped") && retry && <button className="ml-2 cursor-pointer text-brand underline" onClick={retry}>Run AI</button>}</span>
+  );
+}
+
+function FindingRow({ f, active, busy, canJudge, onPick, resolve }: {
+  f: Finding; active: boolean; busy: boolean; canJudge: boolean; onPick: () => void;
+  resolve: (s: "open" | "accepted" | "dismissed", reason: string) => Promise<boolean>;
+}) {
+  const [reason, setReason] = useState<string | null>(null);
+  const done = f.status !== "open";
+  return (
+    <li id={`finding-${f.id}`} onClick={onPick} className={`p-4 text-sm ${active ? "bg-canvas" : ""}`}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className={`font-medium ${f.status === "dismissed" ? "text-muted line-through" : ""}`}>{f.title}</h3>
+        <SeverityChip value={f.severity} />
+      </div>
+      {f.quote && <p className="mt-1 break-words text-muted">“{f.quote}”</p>}
+      {f.status !== "dismissed" && (
+        <>
+          <p className="mt-2">{f.rationale}</p>
+          <p className="mt-2 rounded-md bg-brand-soft px-3 py-2">{f.suggestion}</p>
+          <p className="mt-2 text-xs text-muted">{f.citation}{f.source === "ai" && ". Found by AI, so verify the citation."}</p>
+        </>
+      )}
+      {done && <p className="mt-2 text-xs font-medium">{f.status === "accepted" ? "Confirmed: needs a fix" : `Dismissed${f.resolution ? `: ${f.resolution}` : ""}`}</p>}
+      {canJudge && (reason !== null ? (
+        <form className="mt-3 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await resolve("dismissed", reason)) setReason(null); }}>
+          <input autoFocus className="field py-1.5!" placeholder={f.severity === "high" ? "Reason (required)" : "Reason (optional)"} aria-label="Reason for dismissing" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button className="btn" disabled={busy || (f.severity === "high" && !reason.trim())}>Dismiss</button>
+        </form>
+      ) : (
+        <div className="mt-3 flex gap-2">
+          {done ? <button className="btn" disabled={busy} onClick={() => resolve("open", "")}>Undo</button> : (
+            <><button className="btn" disabled={busy} onClick={() => resolve("accepted", "")}>Confirm</button><button className="btn" disabled={busy} onClick={() => setReason("")}>Dismiss</button></>
+          )}
+        </div>
+      ))}
+    </li>
+  );
+}
+
+function Decide({ s, busy, act }: { s: Detail; busy: boolean; act: (path: string, body: unknown) => Promise<boolean> }) {
+  const [note, setNote] = useState("");
+  const v = s.versions.at(-1)!;
+  const accepted = v.findings.filter((f) => f.status === "accepted");
+  const blocker = v.aiStatus === "pending" ? "AI screening is still running." : approvalBlocker(v.findings);
+  const decide = (decision: string) => act(`/submissions/${s.id}/decision`, { version: v.number, decision, note });
+  // Turns confirmed findings into the message a reviewer used to write by hand.
+  const draft = () => setNote(accepted.map((f, i) => `${i + 1}. ${f.title}${f.quote ? ` ("${f.quote}")` : ""}. Suggested: ${f.suggestion}`).join("\n"));
+  return (
+    <section className="panel p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <label htmlFor="note" className="text-sm font-semibold">Decision</label>
+        {accepted.length > 0 && <button className="cursor-pointer text-xs text-brand underline" onClick={draft}>Draft note from {accepted.length} confirmed</button>}
+      </div>
+      <textarea id="note" className="field min-h-20" maxLength={4000} placeholder="Note to the submitter" value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn btn-primary" disabled={busy || !!blocker} onClick={() => decide("approved")}>Approve</button>
+        <button className="btn" disabled={busy || (!accepted.length && !note.trim())} onClick={() => decide("changes_requested")}>Request changes</button>
+        <button className="btn btn-danger ml-auto" disabled={busy || (!accepted.length && !note.trim())} onClick={() => decide("rejected")}>Reject</button>
+      </div>
+      {blocker && <p className="mt-2 text-xs text-muted">{blocker}</p>}
+    </section>
+  );
+}
+
+function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Promise<unknown> }) {
+  const user = useUser();
+  const [text, setText] = useState(body);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(user, `/submissions/${s.id}/versions`, { body: text, expectedVersion: s.currentVersion });
+      await onDone();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="panel p-5">
+        <label htmlFor="revise" className="mb-2 block text-sm font-semibold">Revise and resubmit</label>
+        <textarea id="revise" className="field min-h-56 leading-6" required maxLength={20000} value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="mt-3 space-y-3"><ErrorNote>{error}</ErrorNote><button className="btn btn-primary" disabled={busy || text.trim() === body.trim()}>{busy ? "Submitting…" : `Submit version ${s.currentVersion + 1}`}</button></div>
+      </div>
+      <Preflight input={{ body: text, product: s.product, channel: s.channel, partnerId: s.partnerId }} />
+    </form>
+  );
+}
+
+function History({ s, busy, comment }: { s: Detail; busy: boolean; comment: (t: string) => Promise<boolean> }) {
+  const reviewer = useUser().role === "reviewer";
+  const [text, setText] = useState("");
+  const queue = useApi<ListItem[]>(reviewer && s.status !== "in_review" ? "/submissions" : null);
+  const next = queue.data?.find((i) => i.status === "in_review" && i.id !== s.id);
+  return (
+    <>
+      {next && (
+        <div className="panel flex items-center justify-between gap-3 px-4 py-3 text-sm">
+          <span>Next due: <b className="font-medium">{next.title}</b></span>
+          <Link className="btn btn-primary" href={`/submissions/${next.id}`}>Review next</Link>
+        </div>
+      )}
+      <section className="panel p-5">
+        <h2 className="mb-3 text-sm font-semibold">History</h2>
+        <ol className="space-y-3 text-sm">
+          {s.events.map((e) => (
+            <li key={e.id}>
+              <span className="font-medium">{userName(e.actor)}</span> {EVENT[e.type] ?? e.type}
+              {e.type === "assigned" ? ` ${userName(e.detail)}` : ` (version ${e.version})`}
+              <time className="ml-2 text-xs text-muted" dateTime={e.createdAt}>{dateTime(e.createdAt)}</time>
+              {e.detail && e.type !== "assigned" && <p className="mt-0.5 whitespace-pre-wrap text-muted">{e.detail}</p>}
+            </li>
+          ))}
+        </ol>
+        <form className="mt-4 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await comment(text)) setText(""); }}>
+          <input className="field" placeholder="Add a comment" aria-label="Comment" required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="btn" disabled={busy || !text.trim()}>Post</button>
+        </form>
+      </section>
+    </>
+  );
+}
