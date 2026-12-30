@@ -46,7 +46,7 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="mt-14 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-line pt-6 text-sm text-muted">
-          <p>© 2026 Nori</p>
+          <p>© 2026 Obsequio</p>
           <Status />
         </div>
         <p className="mt-4 max-w-3xl text-xs leading-5 text-muted">Screening results help reviewers and are not legal advice. ClearPath Financial is a fictional company, and this site is a product demo.</p>

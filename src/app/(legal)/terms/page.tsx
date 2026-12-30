@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Terms | Nori" };
+export const metadata: Metadata = { title: "Terms | Obsequio" };
 
 export default function Terms() {
   return (
     <>
       <h1>Terms</h1>
-      <p>Nori is a product demo, offered as is and without warranty.</p>
+      <p>Obsequio is a product demo, offered as is and without warranty.</p>
       <h2>Not legal advice</h2>
       <p>Findings, citations, and suggested wording are examples. They don’t replace review by qualified counsel, and a clean result doesn’t mean copy is compliant.</p>
       <h2>Demo accounts</h2>

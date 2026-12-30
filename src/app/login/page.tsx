@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/theme";
 import { sessionUser } from "@/server/auth";
 import { LoginForm } from "./form";
 
-export const metadata: Metadata = { title: "Sign in to Nori" };
+export const metadata: Metadata = { title: "Sign in to Obsequio" };
 
 export default async function Login() {
   if (await sessionUser(await headers())) redirect("/submissions");

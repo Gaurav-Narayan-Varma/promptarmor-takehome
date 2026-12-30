@@ -1,6 +1,6 @@
-# Nori
+# Obsequio
 
-Nori is a review workspace for ClearPath Financial's compliance marketing team. It replaces the Excel and email process for approving loan, card, and mortgage prequalification copy, including copy from affiliates.
+Obsequio is a review workspace for ClearPath Financial's compliance marketing team. It replaces the Excel and email process for approving loan, card, and mortgage prequalification copy, including copy from affiliates.
 
 ## The idea
 

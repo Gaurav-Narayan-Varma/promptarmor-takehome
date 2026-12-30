@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { sessionUser } from "@/server/auth";
 
-export const metadata: Metadata = { title: "Nori" };
+export const metadata: Metadata = { title: "Obsequio" };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await sessionUser(await headers());
