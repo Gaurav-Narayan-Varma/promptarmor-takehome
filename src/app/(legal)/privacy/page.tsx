@@ -1,0 +1,18 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacy | ClearPath Review" };
+
+export default function Privacy() {
+  return (
+    <>
+      <h1>Privacy</h1>
+      <p>This is a product demo. Please don’t enter personal, customer, or confidential information.</p>
+      <h2>What we store</h2>
+      <p>Submissions, comments, and decisions you make while signed in. Other people using the demo accounts can see them. For each sign-in we also store the IP address and browser type, and we use IP addresses to limit repeated login attempts.</p>
+      <h2>Cookies and browser storage</h2>
+      <p>One cookie keeps you signed in, and your browser remembers your light or dark theme. We don’t use advertising or analytics cookies.</p>
+      <h2>Who processes it</h2>
+      <p>The site runs on Vercel and its database on Neon. When AI screening is turned on, submitted copy is sent to Anthropic to be checked. Copy you type into the checker on the home page stays in your browser.</p>
+    </>
+  );
+}

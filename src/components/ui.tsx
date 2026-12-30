@@ -25,7 +25,7 @@ export function PageHead({ title, sub, children }: { title: string; sub?: string
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="font-cal text-xl tracking-wide">{title}</h1>
+        <h1 className="font-display text-xl">{title}</h1>
         {sub && <p className="mt-0.5 max-w-2xl text-sm text-muted">{sub}</p>}
       </div>
       {children}

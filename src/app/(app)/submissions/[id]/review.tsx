@@ -57,7 +57,7 @@ export function Review({ id }: { id: string }) {
       <Link href="/submissions" className="text-sm text-muted hover:underline">Back to {reviewer ? "queue" : "my submissions"}</Link>
       <div className="mt-2 mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-cal text-xl tracking-wide">{s.title}</h1>
+          <h1 className="font-display text-xl">{s.title}</h1>
           <p className="mt-1 text-sm text-muted">
             {LABELS[s.product]}, {LABELS[s.channel]}{s.partnerId && `, ${partnerName(s.partnerId)}`}. Submitted by {userName(s.submittedBy)}.
             {s.assetUrl && <> <a href={s.assetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand underline">Open creative</a></>}

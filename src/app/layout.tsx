@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Cal_Sans, Inter } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const calSans = Cal_Sans({ variable: "--font-cal-sans", subsets: ["latin"], weight: "400" });
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "ClearPath Review: marketing compliance without the backlog",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${calSans.variable} antialiased`} data-theme="dark" suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} antialiased`} data-theme="dark" suppressHydrationWarning>
       <head>
         {/* Runs before first paint, so a saved light theme never flashes dark. */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("theme")==="light")document.documentElement.dataset.theme="light"}catch{}` }} />

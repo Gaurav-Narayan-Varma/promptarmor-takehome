@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { User } from "@/lib/domain";
 import { authClient, hardNavigate } from "./auth-client";
+import { Logo } from "./logo";
 import { ThemeToggle } from "./theme";
 import { UserProvider, useApi, useUser } from "./client";
 
@@ -40,7 +41,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       <aside className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-canvas px-4 py-2.5 md:h-dvh md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:border-r md:border-b-0 md:px-3 md:py-4">
-        <Link href="/submissions" className="font-cal text-lg tracking-wide md:px-2">ClearPath Review</Link>
+        <Logo href="/submissions" className="md:px-2" />
         <nav aria-label="Main" className="hidden md:mt-5 md:block">
           {nav.map(([href, label, Icon]) => (
             <Link key={href} href={href} aria-current={current(href)}
