@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy | ClearPath Review" };
+export const metadata: Metadata = { title: "Privacy | Nori" };
 
 export default function Privacy() {
   return (

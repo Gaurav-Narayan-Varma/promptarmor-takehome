@@ -6,7 +6,7 @@ const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ClearPath Review: marketing compliance without the backlog",
+  title: "Nori: marketing compliance without the backlog",
   description: "Screen, review, and approve loan, card, and mortgage marketing in one place, from first draft to live page.",
 };
 
