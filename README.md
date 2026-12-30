@@ -28,7 +28,7 @@ The brief didn't list features. These are the seven I chose:
 
 ## Try it
 
-From the landing page, choose **Try the demo** and pick a demo account. Sign out to switch. Every demo account uses the password `clearpath-demo`.
+From the landing page, choose **Try the demo** and pick a demo account. Sign out to switch, or create your own submitter account. Every demo account uses the password `clearpath-demo`.
 
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
 2. Open the **Fast lane** tab and approve the clean items together.
@@ -81,13 +81,13 @@ Decisions worth knowing about:
 - **Submitted copy is untrusted.** Affiliates have a reason to manipulate an automated reviewer. Hidden text and embedded instructions are flagged as high severity, the model receives copy as data, it can only add findings, and any quote it returns must really appear in the copy.
 - **Failure means more review, not less.** If AI screening fails, the item stays out of the fast lane and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
-- **Roles come from the session.** A request can't set its own role or partner, and there is no public sign-up, because an account decides who can approve marketing.
+- **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is a submitter who sees only their own work. Reviewer access has to be granted in the database (`role` in `users`).
 - **The audit log is append-only in the database**, enforced by a trigger as well as the API.
 
 ## Assumptions and limits
 
 - The demo accounts share a public password, shown on the login page. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
-- There is no password reset or screen for managing accounts yet.
+- Email addresses aren't verified, and there is no password reset or screen for managing accounts yet.
 - The rules and citations are a realistic starting set, not legal advice. Compliance counsel should own them.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.

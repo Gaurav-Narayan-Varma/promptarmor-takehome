@@ -50,10 +50,42 @@ describe("login", () => {
     expect(await wrong.json()).toEqual(await unknown.json());
   });
 
-  it("has no public sign-up", async () => {
-    const r = await post("/auth/sign-up/email", { name: "X", email: "x@example.com", password: "long-enough-pw", role: "reviewer" });
-    expect(r.status).toBeGreaterThanOrEqual(400);
-    expect((await signIn("x@example.com", "long-enough-pw")).status).toBe(401);
+  const signUp = (o = {}) => post("/auth/sign-up/email", { name: "Sam New", email: "sam@example.com", password: "long-enough-pw", ...o });
+
+  it("signs people up as submitters who see only their own work", async () => {
+    const r = await signUp();
+    expect(r.status).toBe(200);
+    cookies.set("sam", r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "));
+    expect((await call("sam", "/submissions")).json).toEqual([]);
+    const other = await create();
+    expect((await call("sam", `/submissions/${other}`)).status).toBe(404);
+    expect((await call("sam", `/submissions/${other}/comments`, { text: "hi" })).status).toBe(404);
+    expect((await call("sam", "/audit")).status).toBe(403);
+
+    const mine = await create({}, "sam");
+    expect((await call("sam", "/submissions")).json).toHaveLength(1);
+    const d = (await call("priya", `/submissions/${mine}`)).json;
+    expect([d.submitterName, d.events[0].actorName]).toEqual(["Sam New", "Sam New"]);
+    const csv = (await call("priya", "/audit.csv")).text;
+    expect(csv).toContain('"Sam New","s***@example.com"');
+    expect(csv).not.toContain("sam@example.com");
+  });
+
+  it("never grants a role or partner at sign-up", async () => {
+    for (const [i, extra] of [{ role: "reviewer" }, { partnerId: "lendfinder" }].entries()) {
+      const r = await signUp({ email: `sneaky${i}@example.com`, ...extra });
+      const cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+      cookies.set("sneaky", cookie);
+      expect((await call("sneaky", "/audit")).status).not.toBe(200);
+      const list = await call("sneaky", "/submissions");
+      expect(list.status === 401 || list.json.length === 0).toBe(true);
+    }
+  });
+
+  it("rejects duplicate emails, short passwords and blank names", async () => {
+    expect((await signUp({ email: "PRIYA@clearpath.example" })).status).toBe(422);
+    expect((await signUp({ email: "a@example.com", password: "short" })).status).toBe(400);
+    expect((await signUp({ email: "b@example.com", name: "   " })).status).toBe(400);
   });
 
   it("does not let someone promote themselves", async () => {

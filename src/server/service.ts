@@ -1,11 +1,11 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { compareLive } from "@/lib/live-check";
 import { scan, type RawFinding } from "@/lib/rules";
 import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
-import { events, findings, liveChecks, submissions, versions } from "./schema";
+import { events, findings, liveChecks, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
   constructor(public status: 400 | 403 | 404 | 409, message: string) {
@@ -23,7 +23,7 @@ const effectiveAi = (v: Version): AiStatus =>
   v.aiStatus === "pending" && Date.now() - v.createdAt.getTime() > AI_TIMEOUT ? "failed" : v.aiStatus;
 
 const canSee = (u: User, s: Submission) =>
-  u.role === "reviewer" || (u.partnerId ? s.partnerId === u.partnerId : true);
+  u.role === "reviewer" || (u.partnerId ? s.partnerId === u.partnerId : s.submittedBy === u.id);
 
 export async function load(db: Db, id: number, user: User) {
   const s = await db.query.submissions.findFirst({ where: eq(submissions.id, id) });
@@ -245,7 +245,9 @@ export async function revoke(db: Db, user: User, s: Submission, reason: string) 
 
 // ---- Reads ----
 
-const visible = (u: User) => (u.partnerId ? eq(submissions.partnerId, u.partnerId) : undefined);
+/** The same rule as canSee, as a query. */
+const visible = (u: User) =>
+  u.role === "reviewer" ? undefined : u.partnerId ? eq(submissions.partnerId, u.partnerId) : eq(submissions.submittedBy, u.id);
 
 export async function list(db: Db, user: User) {
   const rows = await db
@@ -264,9 +266,15 @@ export async function list(db: Db, user: User) {
 
 export async function detail(db: Db, user: User, id: number) {
   const s = await load(db, id, user);
+  const submitter = await db.query.user.findFirst({ columns: { name: true }, where: eq(users.id, s.submittedBy) });
   const [vs, history, checks] = await Promise.all([
     db.select().from(versions).where(eq(versions.submissionId, id)).orderBy(versions.number),
-    db.select().from(events).where(eq(events.submissionId, id)).orderBy(events.id),
+    db
+      .select({ ...getTableColumns(events), actorName: users.name })
+      .from(events)
+      .leftJoin(users, eq(users.id, events.actor))
+      .where(eq(events.submissionId, id))
+      .orderBy(events.id),
     db.select().from(liveChecks).where(eq(liveChecks.submissionId, id)).orderBy(desc(liveChecks.id)),
   ]);
   const fs = await db
@@ -276,6 +284,7 @@ export async function detail(db: Db, user: User, id: number) {
     .orderBy(findings.id);
   return {
     ...s,
+    submitterName: submitter?.name ?? s.submittedBy,
     versions: vs.map((v) => ({ ...v, aiStatus: effectiveAi(v), findings: fs.filter((f) => f.versionId === v.id) })),
     events: history,
     liveChecks: checks,
@@ -288,7 +297,9 @@ export async function auditLog(db: Db) {
     .select({
       id: events.id,
       at: events.createdAt,
-      actor: events.actor,
+      actor: sql<string>`coalesce(${users.name}, ${events.actor})`,
+      // Masked: enough to tell two people with the same name apart, without exposing addresses.
+      actorEmail: sql<string | null>`regexp_replace(${users.email}, '^(.).*@', '\\1***@')`,
       type: events.type,
       detail: events.detail,
       version: events.version,
@@ -298,6 +309,7 @@ export async function auditLog(db: Db) {
     })
     .from(events)
     .innerJoin(submissions, eq(submissions.id, events.submissionId))
+    .leftJoin(users, eq(users.id, events.actor))
     .orderBy(desc(events.id));
 }
 

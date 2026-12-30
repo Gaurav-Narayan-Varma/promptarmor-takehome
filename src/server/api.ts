@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
-import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, userName, type User } from "@/lib/domain";
+import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, type User } from "@/lib/domain";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as svc from "./service";
@@ -173,8 +173,8 @@ const cell = (v: unknown) => {
 app.get("/audit.csv", async (c) => {
   const rows = await svc.auditLog(await getDb());
   const lines = [
-    ["time_utc", "submission_id", "title", "partner", "version", "actor", "action", "detail"],
-    ...rows.map((r) => [r.at.toISOString(), r.submissionId, r.title, partnerName(r.partnerId), r.version, userName(r.actor), r.type, r.detail]),
+    ["time_utc", "submission_id", "title", "partner", "version", "actor", "actor_email", "action", "detail"],
+    ...rows.map((r) => [r.at.toISOString(), r.submissionId, r.title, partnerName(r.partnerId), r.version, r.actor, r.actorEmail, r.type, r.detail]),
   ];
   return c.body(lines.map((l) => l.map(cell).join(",")).join("\r\n"), 200, {
     "content-type": "text/csv; charset=utf-8",

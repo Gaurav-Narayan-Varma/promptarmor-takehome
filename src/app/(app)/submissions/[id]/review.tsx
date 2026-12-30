@@ -59,7 +59,7 @@ export function Review({ id }: { id: string }) {
         <div>
           <h1 className="font-display text-xl">{s.title}</h1>
           <p className="mt-1 text-sm text-muted">
-            {LABELS[s.product]}, {LABELS[s.channel]}{s.partnerId && `, ${partnerName(s.partnerId)}`}. Submitted by {userName(s.submittedBy)}.
+            {LABELS[s.product]}, {LABELS[s.channel]}{s.partnerId && `, ${partnerName(s.partnerId)}`}. Submitted by {s.submitterName}.
             {s.assetUrl && <> <a href={s.assetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand underline">Open creative</a></>}
           </p>
         </div>
@@ -233,7 +233,7 @@ function History({ s, busy, comment }: { s: Detail; busy: boolean; comment: (t: 
         <ol className="space-y-3 text-sm">
           {s.events.map((e) => (
             <li key={e.id}>
-              <span className="font-medium">{userName(e.actor)}</span> {EVENT[e.type] ?? e.type}
+              <span className="font-medium">{e.actorName ?? e.actor}</span> {EVENT[e.type] ?? e.type}
               {e.type === "assigned" ? ` ${userName(e.detail)}` : ` (version ${e.version})`}
               <time className="ml-2 text-xs text-muted" dateTime={e.createdAt}>{dateTime(e.createdAt)}</time>
               {e.detail && e.type !== "assigned" && <p className="mt-0.5 whitespace-pre-wrap text-muted">{e.detail}</p>}

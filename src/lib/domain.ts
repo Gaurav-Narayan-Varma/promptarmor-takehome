@@ -39,8 +39,8 @@ export interface User {
 }
 
 /**
- * The team directory, and the accounts created with the sample data. Names in the
- * audit log come from here. Who is signed in comes from the session, never this list.
+ * The accounts created with the sample data, and the reviewers work can be assigned to.
+ * Who is signed in comes from the session, never this list.
  */
 export const USERS: (User & { email: string })[] = [
   { id: "priya", name: "Priya Shah", email: "priya@clearpath.example", role: "reviewer", title: "Compliance reviewer" },

@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import type { Role, User } from "@/lib/domain";
 import { getDb, type Db } from "./db";
 import { account, rateLimit, session, user, verification } from "./schema";
@@ -16,13 +17,26 @@ const create = (db: Db) =>
       protocol: hosts.length ? "https" : "http",
       fallback: hosts.length ? `https://${hosts[0]}` : "http://localhost:3000",
     },
-    // Accounts decide who can approve marketing, so they are provisioned, not self-served.
-    emailAndPassword: { enabled: true, disableSignUp: true },
+    // Anyone can sign up, but only ever as a submitter who sees their own work (see the role default below).
+    emailAndPassword: { enabled: true },
+    // Names appear in the audit log, so they can't be changed after sign-up.
+    disabledPaths: ["/update-user"],
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (u) => {
+            const name = u.name.trim();
+            if (!name || name.length > 80) throw new APIError("BAD_REQUEST", { message: "Enter a name of up to 80 characters." });
+            return { data: { ...u, name } };
+          },
+        },
+      },
+    },
     user: {
       additionalFields: {
         // input: false means a request can never set these.
-        role: { type: "string", required: true, input: false },
-        title: { type: "string", required: false, input: false },
+        role: { type: "string", required: true, input: false, defaultValue: "submitter" },
+        title: { type: "string", required: false, input: false, defaultValue: "Marketing" },
         partnerId: { type: "string", required: false, input: false },
       },
     },

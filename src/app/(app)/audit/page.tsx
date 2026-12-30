@@ -16,7 +16,7 @@ function Audit() {
   const [problem, setProblem] = useState("");
   if (!data) return <Loading error={error} />;
   const needle = q.trim().toLowerCase();
-  const rows = data.filter((r) => `${r.title} ${userName(r.actor)} ${r.type.replaceAll("_", " ")} ${partnerName(r.partnerId) ?? ""}`.toLowerCase().includes(needle));
+  const rows = data.filter((r) => `${r.title} ${r.actor} ${r.actorEmail ?? ""} ${r.type.replaceAll("_", " ")} ${partnerName(r.partnerId) ?? ""}`.toLowerCase().includes(needle));
 
   async function download() {
     setProblem("");
@@ -42,7 +42,7 @@ function Audit() {
             {rows.slice(0, 200).map((r) => (
               <tr key={r.id}>
                 <td className="td whitespace-nowrap text-muted tabular-nums">{dateTime(r.at)}</td>
-                <td className="td whitespace-nowrap">{userName(r.actor)}</td>
+                <td className="td whitespace-nowrap">{r.actor}<span className="block text-xs text-muted">{r.actorEmail}</span></td>
                 <td className="td whitespace-nowrap first-letter:uppercase">{r.type.replaceAll("_", " ")}</td>
                 <td className="td"><Link href={`/submissions/${r.submissionId}`} className="hover:underline">{r.title}</Link> <span className="text-muted">v{r.version}</span></td>
                 <td className="td max-w-md text-muted">{r.type === "assigned" ? userName(r.detail) : r.detail}</td>
