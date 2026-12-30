@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
 
-/** Invented companies. Keep the "sample customers" labels for as long as that is true. */
+/** Invented companies. The stories below and the site footer say so; keep that for as long as it is true. */
 const CUSTOMERS: [string, string][] = [
   ["ClearPath Financial", "M3 19 12 4l9 15h-5l-4-7-4 7Z"],
   ["Northgate Bank", "M4 20V10l8-6 8 6v10h-5v-7H9v7Z"],
@@ -16,14 +16,12 @@ const CUSTOMERS: [string, string][] = [
 export function LogoCarousel() {
   const [paused, setPaused] = useState(false);
   return (
-    <section aria-labelledby="customers-heading" className="border-y border-line py-10">
-      <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-4 text-sm text-muted sm:px-6">
-        <h2 id="customers-heading">Built for banks, lenders, and card issuers. Sample customers shown.</h2>
-        <button onClick={() => setPaused(!paused)} aria-label={paused ? "Play customer logos" : "Pause customer logos"} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-subtle hover:text-ink motion-reduce:hidden">
-          {paused ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
-        </button>
-      </div>
-      <div className="marquee mt-7" data-paused={paused}>
+    <section aria-label="Sample customers" className="relative border-y border-line py-10">
+      {/* Hovering pauses the logos. This does the same for keyboard users, and shows only on focus. */}
+      <button onClick={() => setPaused(!paused)} aria-label={paused ? "Play customer logos" : "Pause customer logos"} className="sr-only top-1 right-4 z-10 rounded-full bg-panel p-2 focus-visible:not-sr-only focus-visible:absolute! focus-visible:p-2! motion-reduce:hidden">
+        {paused ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
+      </button>
+      <div className="marquee" data-paused={paused}>
         {[0, 1].map((copy) => (
           <ul key={copy} aria-hidden={copy === 1} className="marquee-track">
             {CUSTOMERS.map(([name, d]) => (
