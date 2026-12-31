@@ -1,4 +1,4 @@
-import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, RefreshCw, ScanSearch, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { BellRing, BookOpenText, FileText, FlaskConical, GitCompareArrows, ImageUp, ListOrdered, RefreshCw, ScanSearch, ScrollText, SlidersHorizontal, Sparkles, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { LogoCarousel } from "@/components/customers";
 import { HeroPanel } from "@/components/hero-panel";
@@ -13,8 +13,9 @@ const FEATURES: [string, LucideIcon, string, string][] = [
   ["internal-marketer", FileText, "Structured intake", "One form for every product, channel and partner. Copy is checked as it’s written, so fewer drafts bounce."],
   ["independent-affiliate", ImageUp, "Poster reading", "Drop in a poster and AI pulls out the text, small print included, ready to check and submit."],
   ["internal-marketer", ScanSearch, "Automated pre-screening", "Flags the exact words, cites the rule and suggests a fix. AI covers the policies that take judgement."],
+  ["compliance-reviewer#look-around", FlaskConical, "Evals", "Test screening on 60 ads with known answers, 25 of them from real enforcement cases, and see what it catches and misses."],
+  ["compliance-reviewer#look-around", SlidersHorizontal, "Choose your model", "Compare how AI models from Anthropic, OpenAI and Google score in your evals, then pick the best one for screening."],
   ["compliance-reviewer", ListOrdered, "Risk-scored queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy can be approved in one pass."],
-  ["compliance-reviewer", MessageSquareText, "Review workspace", "Copy, findings and history on one page. Confirm the issues and the feedback note is drafted for you."],
   ["compliance-reviewer", GitCompareArrows, "Version comparison", "Read only what changed. Wording issues you already dismissed stay dismissed."],
   ["compliance-reviewer", ScrollText, "Audit log and insights", "Every decision, with who, when and which version. Export it, or see where the time goes."],
   ["compliance-reviewer", Users, "Workspace management", "Invite reviewers, internal marketers, and corporate or independent affiliates. Each role sees only the work it should, and the owner can change roles at any time."],
@@ -44,7 +45,7 @@ export default function Landing() {
           <h2 className="font-display text-4xl sm:text-5xl">Key features</h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([page, Icon, title, text]) => (
-              <li key={title}>
+              <li key={title} className="sm:last:col-span-2 lg:last:col-span-3">
                 <Link href={`/docs/quickstart/${page}`} className="block h-full rounded-2xl border border-line bg-panel p-6 hover:border-line-strong">
                   <Icon className="size-5 text-accent" aria-hidden />
                   <h3 className="mt-5 font-display text-lg">{title}</h3>
