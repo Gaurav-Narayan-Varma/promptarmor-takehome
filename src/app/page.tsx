@@ -205,7 +205,7 @@ export default function Landing() {
             <div className="rounded-2xl bg-panel px-6 py-16 text-center sm:py-20">
               <h2 className="font-display text-4xl text-balance sm:text-5xl">Clear the backlog</h2>
               <p className="mx-auto mt-4 max-w-md text-lg text-pretty text-muted">Sign in as a reviewer, a marketer, or an affiliate. The sample queue is ready.</p>
-              <Link href="/login" className="btn btn-primary mt-8 rounded-full! px-6! py-3! text-base!">Try the demo</Link>
+              <Link href="/login" className="btn btn-primary mt-8 rounded-full! px-6! py-3! text-base!">Try it</Link>
             </div>
           </div>
         </section>

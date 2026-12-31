@@ -7,15 +7,13 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-page/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <nav className="flex items-center gap-3 text-sm font-medium sm:gap-7" aria-label="Site">
-          <Logo href="/" />
+        <Logo href="/" />
+        <nav className="flex items-center gap-3 text-sm font-medium sm:gap-5" aria-label="Site">
           <Link href="/docs" className="text-muted hover:text-ink max-[359px]:hidden">Docs</Link>
-        </nav>
-        <div className="flex items-center gap-2 text-sm font-medium sm:gap-5">
           <ThemeToggle />
           <Link href="/login" className="whitespace-nowrap hover:underline">Log in</Link>
           <Link href="/signup" className="btn btn-primary rounded-full! px-3! sm:px-4!">Sign up</Link>
-        </div>
+        </nav>
       </div>
     </header>
   );
