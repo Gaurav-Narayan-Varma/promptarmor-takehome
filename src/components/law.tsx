@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { JURISDICTIONS } from "@/lib/sources";
-import { useApi, type LawDetail } from "./client";
+import { api, useApi, type LawDetail } from "./client";
+import { useSuggestions } from "./library-tabs";
 import { Diff } from "./copy";
 import { ReviewerOnly } from "./shell";
-import { Loading, PageHead, day, daysIn } from "./ui";
+import { ErrorNote, Loading, PageHead, day, daysIn } from "./ui";
 
 export function LawPage({ id }: { id: string }) {
   return <ReviewerOnly><Law id={id} /></ReviewerOnly>;
@@ -46,6 +47,7 @@ function Law({ id }: { id: string }) {
           <section className="panel p-4 text-sm">
             <dl className="space-y-2">{facts.map(([k, v]) => v && <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
           </section>
+          <Suggest id={id} />
           <section className="panel p-4 text-sm">
             <h2 className="font-semibold">Policies that rest on it</h2>
             {!data.policies.length ? <p className="mt-2 text-muted">None yet. You can link it from any policy.</p> : (
@@ -63,5 +65,43 @@ function Law({ id }: { id: string }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Checks do this by themselves when a law changes. This is for asking at any other time. */
+function Suggest({ id }: { id: string }) {
+  const { data, mutate } = useSuggestions();
+  const [asked, setAsked] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!data) return null;
+  const drafting = busy || data.drafting.some((d) => d.id === id);
+  const waiting = data.open.filter((s) => s.lawId === id).length;
+  async function ask() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/laws/${id}/suggest`, {});
+      setAsked(true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    await mutate();
+    setBusy(false);
+  }
+  return (
+    <section className="panel p-4 text-sm">
+      <h2 className="font-semibold">Suggestions</h2>
+      <p className="mt-2 text-muted" role="status">
+        {drafting ? "AI is comparing this law with your policies. This can take a minute, and you can leave the page."
+          : waiting ? <>{waiting} {waiting === 1 ? "suggestion is" : "suggestions are"} waiting for a decision. <Link href="/library/suggestions" className="font-medium text-ink underline">Review</Link></>
+          : data.failed.some((d) => d.id === id) ? "The last draft didn’t work. Try again."
+          : asked ? "AI has nothing to suggest for this law."
+          : "AI can compare this law with your policies and suggest updates or new ones. You approve each one."}
+      </p>
+      {data.aiEnabled ? <button className="btn mt-3" onClick={ask} disabled={drafting}>{drafting ? "Drafting…" : "Suggest policy changes"}</button>
+        : <p className="mt-2 text-xs text-muted">AI is off, so this isn’t available.</p>}
+      <div className="mt-2"><ErrorNote>{error}</ErrorNote></div>
+    </section>
   );
 }

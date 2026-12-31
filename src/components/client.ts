@@ -4,6 +4,7 @@ import useSWR, { type SWRConfiguration } from "swr";
 import type { User } from "@/lib/domain";
 import { hardNavigate } from "./auth-client";
 import type * as evals from "@/server/evals";
+import type * as suggest from "@/server/regulations/suggest";
 import type * as sync from "@/server/regulations/sync";
 import type * as svc from "@/server/service";
 
@@ -18,6 +19,7 @@ export type PolicyList = Result<typeof svc.listPolicies>;
 export type PolicyDetail = Result<typeof svc.policyDetail>;
 export type LawList = Result<typeof sync.listLaws>;
 export type LawDetail = Result<typeof sync.lawDetail>;
+export type Suggestions = Result<typeof suggest.listSuggestions>;
 export type ActivePolicies = Result<typeof svc.activePolicies>;
 export type EvalRun = Omit<Result<typeof evals.listRuns>[number], "caseIds">;
 export type EvalRunList = { aiEnabled: boolean; /** The one submissions use is first. */ models: string[]; runs: EvalRun[] };

@@ -110,6 +110,9 @@ export const laws = pgTable("laws", {
   changedAt: ts("changed_at"),
   /** Why the latest attempt failed. The text above is then the last good copy. */
   error: text("error"),
+  /** Where the AI's suggestions for this law have got to. Null if it was never asked. */
+  draftStatus: text("draft_status").$type<"pending" | "done" | "failed">(),
+  draftStartedAt: ts("draft_started_at"),
 });
 
 /** Append-only: every wording of a law this library has held. */
@@ -142,6 +145,24 @@ export const lawNotices = pgTable("law_notices", {
   publishedOn: text("published_on").notNull(),
   effectiveOn: text("effective_on"),
   cfr: text("cfr").notNull(),
+});
+
+/** What the AI thinks a law means for the library. Nothing here takes effect until a reviewer approves it. */
+export const lawSuggestions = pgTable("law_suggestions", {
+  id: serial("id").primaryKey(),
+  lawId: text("law_id").notNull(),
+  kind: text("kind").$type<"update" | "keep" | "new">().notNull(),
+  /** Null for a new policy, until it's approved. */
+  policyId: text("policy_id").references(() => policies.id),
+  policyVersion: integer("policy_version"),
+  /** Null when the policy still fits. */
+  proposed: jsonb("proposed").$type<Omit<Policy, "id" | "version">>(),
+  reason: text("reason").notNull(),
+  status: text("status").$type<"open" | "approved" | "dismissed" | "replaced">().notNull().default("open"),
+  note: text("note").notNull().default(""),
+  resolvedBy: text("resolved_by"),
+  resolvedAt: ts("resolved_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });
 
 /** Append-only: who confirmed a policy still fits after the law under it changed. */
@@ -314,6 +335,11 @@ CREATE TABLE IF NOT EXISTS law_reviews (
   id serial PRIMARY KEY, policy_id text NOT NULL REFERENCES policies(id), law_ids jsonb NOT NULL, policy_version integer NOT NULL,
   actor text NOT NULL, note text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS law_suggestions (
+  id serial PRIMARY KEY, law_id text NOT NULL, kind text NOT NULL, policy_id text REFERENCES policies(id), policy_version integer,
+  proposed jsonb, reason text NOT NULL, status text NOT NULL DEFAULT 'open', note text NOT NULL DEFAULT '',
+  resolved_by text, resolved_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS eval_runs (
   id serial PRIMARY KEY, dataset text NOT NULL, case_ids jsonb NOT NULL, model text, library_revision integer NOT NULL,
   status text NOT NULL, started_by text NOT NULL REFERENCES users(id), started_at timestamptz NOT NULL DEFAULT now(),
@@ -326,6 +352,8 @@ CREATE TABLE IF NOT EXISTS eval_results (
 );
 ALTER TABLE policies ADD COLUMN IF NOT EXISTS basis jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE policies ADD COLUMN IF NOT EXISTS law_changed jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE laws ADD COLUMN IF NOT EXISTS draft_status text;
+ALTER TABLE laws ADD COLUMN IF NOT EXISTS draft_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS library_revision integer NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS policy_version integer;

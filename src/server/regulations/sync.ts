@@ -1,10 +1,12 @@
-import { desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { User } from "@/lib/domain";
 import { SOURCES, WATCHED_PARTS, normalise, quoteFound, sourceOf } from "@/lib/sources";
 import type { Db } from "../db";
-import { lawNotices, lawReviews, laws, lawSyncs, lawVersions, policies, user as users } from "../schema";
+import { lawNotices, lawReviews, laws, lawSuggestions, lawSyncs, lawVersions, policies, user as users } from "../schema";
 import { AppError, lockLibrary } from "../service";
+import { aiEnabled } from "../ai";
 import { fetchAll, fetchNotices } from "./fetch";
+import { draftAll } from "./suggest";
 
 const MINUTE = 60_000;
 /** Longer than the server lets a sync run, so an unfinished one past this was cut off. */
@@ -32,8 +34,9 @@ export async function startSync(db: Db, trigger: Sync["trigger"], actor: string)
   });
 }
 
-/** Fetches every law and records what changed. It flags policies for a person to check, and never rewrites one. */
+/** Fetches every law and records what changed. It flags policies for a person to check and has the AI suggest what to do, but never rewrites one. */
 export async function runSync(db: Db, id: number) {
+  const toDraft: string[] = [];
   try {
     const since = new Date(Date.now() - NOTICE_DAYS * 24 * 60 * MINUTE).toISOString().slice(0, 10);
     const [outcomes, notices] = await Promise.all([
@@ -59,6 +62,10 @@ export async function runSync(db: Db, id: number) {
         if (differs) await tx.insert(lawVersions).values({ lawId, text: o.ok.text, amendedOn: o.ok.amendedOn, fetchedAt: now });
         if (old && differs) changed.add(lawId);
       }
+      if (aiEnabled() && changed.size) {
+        await tx.update(laws).set({ draftStatus: "pending", draftStartedAt: now }).where(inArray(laws.id, [...changed]));
+        toDraft.push(...changed);
+      }
       for (const p of await tx.select().from(policies)) {
         const lawChanged = [...new Set([...p.lawChanged, ...p.basis.map((b) => b.sourceId).filter((s) => changed.has(s))])];
         if (lawChanged.length > p.lawChanged.length) await tx.update(policies).set({ lawChanged }).where(eq(policies.id, p.id));
@@ -75,7 +82,10 @@ export async function runSync(db: Db, id: number) {
   } catch (e) {
     console.error("Regulation sync failed", e);
     await db.update(lawSyncs).set({ finishedAt: new Date(), error: "Something went wrong. Nothing was changed." }).where(eq(lawSyncs.id, id));
+    toDraft.length = 0;
   }
+  // The check itself is finished and saved by now, so a slow AI can't hold it up.
+  await draftAll(db, toDraft);
   return (await db.query.lawSyncs.findFirst({ where: eq(lawSyncs.id, id) }))!;
 }
 
@@ -134,5 +144,8 @@ export async function confirmPolicy(db: Db, user: User, id: string, version: num
     if (!p.lawChanged.length) throw new AppError(409, "Nothing needs checking on this policy.");
     await tx.insert(lawReviews).values({ policyId: id, lawIds: p.lawChanged, policyVersion: p.version, actor: user.id, note });
     await tx.update(policies).set({ lawChanged: [] }).where(eq(policies.id, id));
+    // They've checked it themselves, so what the AI made of the same change is no longer needed.
+    await tx.update(lawSuggestions).set({ status: "replaced", resolvedAt: new Date() })
+      .where(and(eq(lawSuggestions.policyId, id), eq(lawSuggestions.status, "open"), inArray(lawSuggestions.lawId, p.lawChanged)));
   });
 }

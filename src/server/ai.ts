@@ -71,7 +71,7 @@ function retryDelay(status: number, headers: Headers, attempt: number): number |
 }
 
 /** One answer from OpenRouter, as JSON in the given shape. Waits and asks again when it's limiting requests. */
-async function complete(model: string, schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
+export async function complete(model: string, schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
   const giveUpAt = Date.now() + MAX_WAIT;
   const request = JSON.stringify({
     model,

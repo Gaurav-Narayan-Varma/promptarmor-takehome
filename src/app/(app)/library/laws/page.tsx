@@ -47,7 +47,7 @@ function Laws() {
         <ErrorNote>{problem}</ErrorNote>
         {data.toReview > 0 && (
           <p className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">
-            The law behind {data.toReview} {data.toReview === 1 ? "policy" : "policies"} changed and nobody has checked {data.toReview === 1 ? "it" : "them"} yet. <Link href="/library" className="font-medium underline">Go to policies</Link>
+            The law behind {data.toReview} {data.toReview === 1 ? "policy" : "policies"} changed and nobody has checked {data.toReview === 1 ? "it" : "them"} yet. <Link href="/library" className="font-medium underline">Go to policies</Link> or <Link href="/library/suggestions" className="font-medium underline">see what AI suggests</Link>
           </p>
         )}
       </div>

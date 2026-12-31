@@ -10,6 +10,7 @@ import { aiEnabled } from "./ai";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as evals from "./evals";
+import * as suggest from "./regulations/suggest";
 import * as sync from "./regulations/sync";
 import * as svc from "./service";
 
@@ -33,14 +34,18 @@ const submissionInput = z.object({
 });
 
 const text = (what: string, max: number) => z.string().trim().min(1, `Add ${what}.`).max(max, `Keep ${what} under ${max} characters.`);
+const severity = z.enum(["high", "medium", "low"]);
+const wording = z.object({
+  severity,
+  title: text("a title", 120),
+  requirement: text("what the policy requires", 2000),
+  suggestion: text("suggested wording", 1000),
+});
 const policyInput = z
   .object({
+    ...wording.shape,
     status: z.enum(["active", "draft", "off"]),
     source: z.enum(["regulation", "company"]),
-    severity: z.enum(["high", "medium", "low"]),
-    title: text("a title", 120),
-    requirement: text("what the policy requires", 2000),
-    suggestion: text("suggested wording", 1000),
     citation: text("a citation or internal reference", 200),
     products: z.array(z.enum(PRODUCTS)).max(PRODUCTS.length),
     channels: z.array(z.enum(CHANNELS)).max(CHANNELS.length),
@@ -230,6 +235,25 @@ app.post("/laws/sync", async (c) => {
   const id = await sync.startSync(db, "manual", c.var.user.id);
   after(() => sync.runSync(db, id));
   return c.json({ id }, 202);
+});
+
+app.post("/laws/:id/suggest", async (c) => {
+  const db = await getDb();
+  const id = c.req.param("id");
+  await suggest.startDraft(db, id);
+  after(() => suggest.draft(db, id));
+  return c.json({ ok: true }, 202);
+});
+
+app.get("/suggestions", async (c) => c.json(await suggest.listSuggestions(await getDb())));
+app.post("/suggestions/:id/approve", json(z.object({ wording: wording.nullable() })), async (c) => {
+  const { versionIds, policyId } = await suggest.approveSuggestion(await getDb(), c.var.user, idOf(c.req.param("id")), c.req.valid("json").wording);
+  if (aiEnabled() && versionIds.length) await startAi(...versionIds);
+  return c.json({ policyId, rescreened: versionIds.length });
+});
+app.post("/suggestions/:id/dismiss", json(z.object({ note: text("why you’re dismissing it", 500) })), async (c) => {
+  await suggest.dismissSuggestion(await getDb(), c.var.user, idOf(c.req.param("id")), c.req.valid("json").note);
+  return c.json({ ok: true });
 });
 
 app.get("/evals/runs", async (c) => c.json({ aiEnabled: aiEnabled(), models: evals.evalModels(), runs: await evals.listRuns(await getDb()) }));

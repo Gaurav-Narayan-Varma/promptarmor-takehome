@@ -61,7 +61,7 @@ The library rests on 30 federal laws, listed in `src/lib/sources.ts`. Each polic
 | Federal statutes (Dodd-Frank, FTC Act, CAN-SPAM, TCPA, RESPA, FCRA, Fair Housing) | US Code, House of Representatives |
 | New and proposed rules | Federal Register API |
 
-Vercel Cron runs the check every Monday at 09:00 UTC (`vercel.json`), and reviewers can run it from the library. When a law's words change, every policy that rests on it is flagged, with a comparison of the old and new text, until a reviewer marks it as checked. **A check never rewrites a policy.** If a publisher is down, the last good text stays and the page says so.
+Vercel Cron runs the check every Monday at 09:00 UTC (`vercel.json`), and reviewers can run it from the library. When a law's words change, every policy that rests on it is flagged, with a comparison of the old and new text, until a reviewer marks it as checked. AI then drafts an update, a new policy or a "still fits" for a reviewer to approve, edit or dismiss, and each has to quote the current text word for word. **A check never rewrites a policy.** If a publisher is down, the last good text stays and the page says so.
 
 New databases start from `src/server/regulations/snapshot.json`, the text the starter policies were written against. After rewriting starter policies, refresh it with `npm run snapshot:laws`; the tests then confirm every quote still matches. When a release changes a starter policy, databases pick it up unless someone on the team has edited that policy.
 
@@ -101,7 +101,7 @@ src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
-src/server/regulations Fetching the law, comparing it, and flagging policies
+src/server/regulations Fetching the law, comparing it, flagging policies, and drafting suggestions
 ```
 
 Decisions worth knowing about:
