@@ -1,0 +1,44 @@
+---
+title: Compliance library
+description: The policies every submission is screened against, owned and edited by the compliance team.
+---
+
+The library is the only standard Obsequio applies. If no policy covers something, it isn't flagged. It starts with 55 policies: 50 regulatory and 5 company.
+
+For where the law comes from and how policies relate to it, see [Laws and policies](/docs/laws-and-policies).
+
+## What's in a policy
+
+| Part | What it's for |
+| --- | --- |
+| What it requires | The rule in plain English. Shown on every finding |
+| Suggested fix | Wording the submitter can use instead |
+| Severity | High, medium or low. It drives the risk score |
+| Products and channels | Where it applies. An email rule never flags a search ad |
+| Law it rests on | Passages quoted word for word from the official text. Optional |
+| Status | Active, draft or off. Only active policies screen copy |
+
+## Four ways a policy is checked
+
+| Check | How it works |
+| --- | --- |
+| **Built-in check** | Comes with Obsequio. It can allow for context, such as a rate that has "APR" elsewhere in the copy |
+| **Flags phrases** | Flags any phrase on your list |
+| **Requires wording** | Flags copy that has none of the phrases on your list |
+| **Needs judgement** | Can't be reduced to wording, so the AI applies it, or a reviewer does if the AI is off |
+
+When you add a policy, you choose from the last three. Phrases are plain text and match whole words, so a typo can't break screening.
+
+## Changing a policy
+
+1. While you edit, a preview shows which submissions in the queue it would flag. You can also paste in some copy to try it on. Policies that need judgement have no preview.
+2. When you save a change, you say why you made it.
+3. Every open submission the policy applies to is screened again.
+
+Findings a reviewer confirmed are kept, as long as the new policy still flags that wording. A dismissed finding is reopened, because the reason for dismissing it may no longer hold. Decided work isn't touched.
+
+Each save is a new version, and past versions can't be edited or deleted.
+
+<Callout title="One policy can't be changed">
+  The policy that catches copy trying to manipulate the review system is locked. It can't be edited or turned off.
+</Callout>

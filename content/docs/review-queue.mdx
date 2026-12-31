@@ -1,0 +1,42 @@
+---
+title: Risk-based queue
+description: Work is scored and sorted into lanes, so reviewers can see what needs attention.
+---
+
+The queue shows everything waiting for review, soonest due first. Each item has a risk score and a lane.
+
+## The risk score
+
+The score runs from 0 to 100. It adds up:
+
+| What | Points |
+| --- | --- |
+| Each high severity finding | 30 |
+| Each medium finding | 12 |
+| Each low finding | 4 |
+| The partner's risk level | 5, 10 or 25 |
+| The affiliate channel | 5 |
+
+Dismissed findings don't count, so the score changes as a reviewer works.
+
+## The three lanes
+
+| Lane | When | Due in |
+| --- | --- | --- |
+| **Priority** | The score is 60 or more | 48 hours |
+| **Standard** | Everything else | 48 hours |
+| **Fast lane** | The score is under 25, any findings left are low severity, and AI screening isn't running or failed | 24 hours |
+
+If the go-live date comes sooner, that becomes the due date. Hours are clock hours, so nights and weekends count.
+
+## Approving the fast lane in a batch
+
+The **Fast lane** tab shows each item's full copy. Read it, select the ones you're happy with and approve them together, up to 50 at a time.
+
+Every item is checked again as it's approved. If one has changed or has left the fast lane, it's skipped and you're told why. The others still go through.
+
+Nothing is approved without a person choosing it.
+
+## Assigning work
+
+Assign a submission to a reviewer from its page. **Assigned to me** shows yours. If nobody was assigned, whoever makes the decision becomes the reviewer.

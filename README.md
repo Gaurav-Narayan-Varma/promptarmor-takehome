@@ -26,7 +26,9 @@ The brief didn't list features. These are the seven I chose:
 4. **Risk-based queue** with due dates, assignment, and fast lane batch approval
 5. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
 6. **Versions and resubmission** with diffs and remembered dismissals
-7. **Audit log and insights**: an append-only history, CSV export, and throughput metrics calculated from it
+7. **Evals** that measure screening on 60 ads with known answers, 25 of them real enforcement cases, using the model you choose
+
+There is also an **audit log** (append-only, with CSV export) and **insights** calculated from it. Each feature has a page in the docs at `/docs`.
 
 ## Try it
 
@@ -126,7 +128,7 @@ Decisions worth knowing about:
 - US Code and California regulation pages don't give an amendment date, so changes there are found only by comparing the text.
 - Any reviewer can publish a policy change. A second approver may be wanted for that.
 - The Evals tab has 30 violations and 30 compliant ads. 19 violations quote real ads from official documents, 6 are real cases in our wording, and 5 are written from the rules. Some cases are allegations, not rulings, and each says which. The compliant ads are our own and need a compliance professional to confirm them.
-- With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. 21 of the 26 it doesn't catch break only policies that need judgement, so they depend on the AI, which hasn't been measured yet.
+- With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. With Claude Opus 5.6 it caught 23 of 30 and passed 24 of 30, in a single run on December 30, 2026. The AI can answer differently each time.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Nothing checks what a partner publishes after approval, and an approval can't be withdrawn in the app yet.
 - Due dates use clock hours, not business hours.

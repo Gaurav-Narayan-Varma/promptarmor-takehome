@@ -1,0 +1,40 @@
+---
+title: Automated pre-screening
+description: Two kinds of checks find problems before a reviewer opens the copy.
+---
+
+Every submission is screened when it arrives, against the active policies for its product and channel. There are two kinds of checks.
+
+| | Wording checks | AI screening |
+| --- | --- | --- |
+| **Finds** | Set phrases, and required notices that are missing | Problems that depend on meaning |
+| **Speed** | Instant | Runs in the background after you submit |
+| **Same copy, same result** | Always | Not always |
+| **Covers** | All policies except those that need judgement | Every policy, including those that need judgement |
+
+For example, a wording check catches "guaranteed approval". It misses "whatever your credit, the answer is always yes", which makes the same promise in other words. That's a job for the AI.
+
+## What a finding contains
+
+- The policy it breaks and the citation behind it
+- The exact words that caused it, or nothing if something is missing from the copy
+- How serious it is
+- Why it's a problem
+- Wording to use instead
+
+## How the AI is kept in check
+
+- **It can only add findings.** It can't approve anything, dismiss a finding or lower a severity.
+- **It must name a policy in the library.** The severity and citation come from the library, not from the AI.
+- **Its quotes are checked.** A quote that isn't in the copy is never shown as one.
+- **Submitted copy is treated as data.** Affiliates have a reason to try to trick an automated reviewer, so the AI is told not to follow instructions inside the copy. Text aimed at the review system is flagged as high severity.
+
+## If the AI is off or fails
+
+Wording checks still run, and the submission says which checks it had. The reviewer gets the judgement policies that apply as a checklist and can run the AI from the same page once it's available.
+
+If the AI fails, the submission stays out of the fast lane. A failure leads to more human review, never less.
+
+<Callout title="How good is it?">
+  See [Evals](/docs/evals) for how screening is measured, and the latest result.
+</Callout>
