@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, useUser } from "@/components/client";
+import { PosterDrop } from "@/components/poster";
 import { Preflight } from "@/components/preflight";
 import { ErrorNote, PageHead } from "@/components/ui";
 import { CHANNELS, LABELS, PARTNERS, PRODUCTS, partnerName, type Channel, type Product } from "@/lib/domain";
@@ -16,6 +17,8 @@ export default function Submit() {
   const [assetUrl, setAssetUrl] = useState("");
   const [goLive, setGoLive] = useState("");
   const [body, setBody] = useState("");
+  const [posterId, setPosterId] = useState<number | null>(null);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +33,7 @@ export default function Submit() {
     setError("");
     try {
       const r = await api<{ id: number }>("/submissions", {
-        ...input, title, assetUrl: assetUrl.trim() || null, goLiveAt: goLive ? new Date(goLive).toISOString() : null,
+        ...input, title, posterId, assetUrl: assetUrl.trim() || null, goLiveAt: goLive ? new Date(goLive).toISOString() : null,
       });
       router.push(`/submissions/${r.id}`);
     } catch (e) {
@@ -58,11 +61,13 @@ export default function Submit() {
             )}
             <div><label className={label} htmlFor="golive">Go-live <span className="font-normal text-muted">(optional)</span></label><input id="golive" type="datetime-local" className="field" value={goLive} onChange={(e) => setGoLive(e.target.value)} /></div>
           </div>
-          <div><label className={label} htmlFor="asset">Link to creative <span className="font-normal text-muted">(optional)</span></label><input id="asset" type="url" className="field" placeholder="https://" value={assetUrl} onChange={(e) => setAssetUrl(e.target.value)} /></div>
+          <div><label className={label} htmlFor="asset">Link to creative <span className="font-normal text-muted">(optional)</span></label><input id="asset" type="url" className="field" placeholder="https://" value={assetUrl} onChange={(e) => setAssetUrl(e.target.value)} />
+            <p className="mt-1 text-xs text-muted">For the reviewer to open. What’s behind the link isn’t screened, only the copy below.</p></div>
+          <PosterDrop onPoster={setPosterId} onBusy={setReading} setBody={setBody} />
           <div><label className={label} htmlFor="body">Marketing copy</label>
             <textarea id="body" className="field min-h-64 leading-6" required maxLength={20000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Paste all consumer-facing text, including disclosures and footers." /></div>
           <ErrorNote>{error}</ErrorNote>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Submitting…" : "Submit for review"}</button>
+          <button className="btn btn-primary" disabled={busy || reading}>{reading ? "Reading the poster…" : busy ? "Submitting…" : "Submit for review"}</button>
         </form>
         <Preflight input={input} />
       </div>

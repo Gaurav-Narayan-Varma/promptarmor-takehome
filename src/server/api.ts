@@ -10,6 +10,7 @@ import { aiEnabled } from "./ai";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as evals from "./evals";
+import { MAX_IMAGE, addPoster, openPoster } from "./posters";
 import * as suggest from "./regulations/suggest";
 import * as sync from "./regulations/sync";
 import * as svc from "./service";
@@ -22,7 +23,9 @@ const json = <T extends z.ZodType>(schema: T) =>
   });
 
 const body = z.string().trim().min(1, "Paste the marketing copy.").max(20_000, "Copy is limited to 20,000 characters.");
+const posterId = z.int().positive().nullish();
 const submissionInput = z.object({
+  posterId,
   title: z.string().trim().min(1, "Add a title.").max(140),
   product: z.enum(PRODUCTS),
   channel: z.enum(CHANNELS),
@@ -126,17 +129,28 @@ app.post("/submissions", json(submissionInput), async (c) => {
   return c.json({ id: r.id }, 201);
 });
 
+app.post("/posters", json(z.object({ data: z.base64("That image couldn’t be read.").min(1).max(MAX_IMAGE, "That image is too large.") })), async (c) => {
+  only("submitter", c.var.user);
+  return c.json(await addPoster(await getDb(), c.var.user, c.req.valid("json").data), 201);
+});
+app.get("/posters/:id", async (c) => {
+  const { type, bytes } = await openPoster(await getDb(), c.var.user, idOf(c.req.param("id")));
+  return c.body(bytes, 200, {
+    "content-type": type, "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox",
+  });
+});
+
 app.get("/submissions/:id", async (c) => {
   await resumeAi();
   return c.json(await svc.detail(await getDb(), c.var.user, idOf(c.req.param("id"))));
 });
 
-app.post("/submissions/:id/versions", json(z.object({ body, expectedVersion: z.int() })), async (c) => {
+app.post("/submissions/:id/versions", json(z.object({ body, expectedVersion: z.int(), posterId })), async (c) => {
   only("submitter", c.var.user);
   const db = await getDb();
   const s = await svc.load(db, idOf(c.req.param("id")), c.var.user);
-  const { body, expectedVersion } = c.req.valid("json");
-  const r = await svc.addVersion(db, c.var.user, s, body, expectedVersion);
+  const { body, expectedVersion, posterId } = c.req.valid("json");
+  const r = await svc.addVersion(db, c.var.user, s, body, expectedVersion, posterId);
   if (aiEnabled()) await startAi(r.versionId);
   return c.json({ id: r.id }, 201);
 });

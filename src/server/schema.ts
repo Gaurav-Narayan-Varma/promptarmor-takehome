@@ -38,6 +38,19 @@ export const versions = pgTable("versions", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+/** An image the copy came from. It has no version until the submission is sent. */
+export const posters = pgTable("posters", {
+  id: serial("id").primaryKey(),
+  uploadedBy: text("uploaded_by").notNull(),
+  versionId: integer("version_id").references(() => versions.id),
+  type: text("type").notNull(),
+  /** Base64. */
+  data: text("data").notNull(),
+  /** What the AI read in it. Null if it couldn't. */
+  text: text("text"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const findings = pgTable("findings", {
   id: serial("id").primaryKey(),
   versionId: integer("version_id").notNull().references(() => versions.id),
@@ -298,6 +311,10 @@ CREATE TABLE IF NOT EXISTS versions (
   number integer NOT NULL, body text NOT NULL, ai_status text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (submission_id, number)
 );
+CREATE TABLE IF NOT EXISTS posters (
+  id serial PRIMARY KEY, uploaded_by text NOT NULL, version_id integer REFERENCES versions(id), type text NOT NULL,
+  data text NOT NULL, text text, created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS findings (
   id serial PRIMARY KEY, version_id integer NOT NULL REFERENCES versions(id), source text NOT NULL,
   rule_id text NOT NULL, severity text NOT NULL, title text NOT NULL, quote text, rationale text NOT NULL,
@@ -358,6 +375,8 @@ ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS library_revision integer NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS policy_version integer;
 CREATE INDEX IF NOT EXISTS submissions_status_due ON submissions (status, due_at);
+CREATE UNIQUE INDEX IF NOT EXISTS posters_version ON posters (version_id);
+CREATE INDEX IF NOT EXISTS posters_uploader ON posters (uploaded_by, created_at);
 CREATE INDEX IF NOT EXISTS findings_version ON findings (version_id);
 CREATE INDEX IF NOT EXISTS events_submission ON events (submission_id);
 CREATE INDEX IF NOT EXISTS law_versions_law ON law_versions (law_id, id);

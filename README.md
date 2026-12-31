@@ -127,7 +127,7 @@ Decisions worth knowing about:
 - Any reviewer can publish a policy change. A second approver may be wanted for that.
 - The Evals tab has 30 violations and 30 compliant ads. 19 violations quote real ads from official documents, 6 are real cases in our wording, and 5 are written from the rules. Some cases are allegations, not rulings, and each says which. The compliant ads are our own and need a compliance professional to confirm them.
 - With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. With Claude Opus 5.6 it caught 23 of 30 and passed 24 of 30, in a single run on December 30, 2026, before state law was removed from the library. The AI can answer differently each time.
-- Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
+- Reviews cover text. AI reads the words in an uploaded poster, but layout and text size aren't judged. Video, PDFs and linked creative aren't scanned. Posters are stored in Postgres, which is fine at this size. Object storage would suit real volume better.
 - Nothing checks what a partner publishes after approval, and an approval can't be withdrawn in the app yet.
 - Due dates use clock hours, not business hours.
 - There are no email or Slack notifications yet.

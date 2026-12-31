@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, inArray, lt, ne, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, isNull, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
@@ -6,10 +6,10 @@ import { quoteFound, sourceOf } from "@/lib/sources";
 import { RETIRED } from "@/lib/starter";
 import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
-import { events, findings, lawReviews, laws, policies, policyVersions, submissions, user as users, versions } from "./schema";
+import { events, findings, lawReviews, laws, policies, policyVersions, posters, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
-  constructor(public status: 400 | 403 | 404 | 409, message: string) {
+  constructor(public status: 400 | 403 | 404 | 409 | 429, message: string) {
     super(message);
   }
 }
@@ -110,12 +110,21 @@ export interface NewSubmission {
   assetUrl: string | null;
   goLiveAt: Date | null;
   body: string;
+  posterId?: number | null;
+}
+
+/** A poster can be used once, by whoever uploaded it. */
+async function attachPoster(tx: Db, user: User, posterId: number | null | undefined, versionId: number) {
+  if (!posterId) return;
+  const rows = await tx.update(posters).set({ versionId })
+    .where(and(eq(posters.id, posterId), eq(posters.uploadedBy, user.id), isNull(posters.versionId))).returning({ id: posters.id });
+  if (!rows.length) throw new AppError(400, "That poster is no longer available. Add it again.");
 }
 
 export async function createSubmission(db: Db, user: User, input: NewSubmission) {
   const partnerId = user.partnerId ?? input.partnerId;
   if (input.channel === "affiliate" && !partnerId) throw new AppError(400, "Choose the affiliate partner.");
-  const { body, ...rest } = input;
+  const { body, posterId, ...rest } = input;
   return db.transaction(async (tx) => {
     const lib = await lockedLibrary(tx);
     const [s] = await tx
@@ -126,6 +135,7 @@ export async function createSubmission(db: Db, user: User, input: NewSubmission)
       .insert(versions)
       .values({ submissionId: s.id, number: 1, body, ...screening(lib.revision) })
       .returning();
+    await attachPoster(tx, user, posterId, v.id);
     await syncFindings(tx, v.id, "rules", scan({ body, ...rest, partnerId }, lib.policies));
     await reassess(tx, s.id);
     await log(tx, s, user.id, "submitted");
@@ -133,7 +143,7 @@ export async function createSubmission(db: Db, user: User, input: NewSubmission)
   });
 }
 
-export async function addVersion(db: Db, user: User, s: Submission, body: string, expected: number) {
+export async function addVersion(db: Db, user: User, s: Submission, body: string, expected: number, posterId?: number | null) {
   const prev = await currentVersion(db, s);
   if (prev.body.trim() === body.trim()) throw new AppError(400, "Edit the copy before resubmitting.");
   return db.transaction(async (tx) => {
@@ -150,6 +160,7 @@ export async function addVersion(db: Db, user: User, s: Submission, body: string
       .insert(versions)
       .values({ submissionId: s.id, number, body, ...screening(lib.revision) })
       .returning();
+    await attachPoster(tx, user, posterId, v.id);
     // A finding the reviewer already dismissed stays dismissed, so nobody judges it twice.
     const dismissed = await tx
       .select()
@@ -423,11 +434,12 @@ export async function detail(db: Db, user: User, id: number) {
     .from(findings)
     .where(inArray(findings.versionId, vs.map((v) => v.id)))
     .orderBy(findings.id);
+  const images = await db.select({ id: posters.id, versionId: posters.versionId, text: posters.text }).from(posters).where(inArray(posters.versionId, vs.map((v) => v.id)));
   const judgement = user.role === "reviewer" ? (await library(db)).policies.filter((p) => p.check === "judgement" && inScope(p, s)) : [];
   return {
     ...s,
     submitterName: submitter?.name ?? s.submittedBy,
-    versions: vs.map((v) => ({ ...v, aiStatus: effectiveAi(v), findings: fs.filter((f) => f.versionId === v.id) })),
+    versions: vs.map((v) => ({ ...v, aiStatus: effectiveAi(v), findings: fs.filter((f) => f.versionId === v.id), poster: images.find((p) => p.versionId === v.id) ?? null })),
     events: history,
     aiEnabled: aiEnabled(),
     /** For the reviewer to apply by hand when the AI hasn't. */

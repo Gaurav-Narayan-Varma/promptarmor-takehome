@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, useApi, useUser, type Detail, type Finding, type ListItem } from "@/components/client";
 import { Diff, MarkedCopy } from "@/components/copy";
+import { PosterDrop, PosterPanel } from "@/components/poster";
 import { Preflight } from "@/components/preflight";
 import { Breadcrumb, Due, ErrorNote, Loading, PriorityChip, SeverityChip, StatusChip, dateTime } from "@/components/ui";
 import { LABELS, USERS, partnerName, userName } from "@/lib/domain";
@@ -61,7 +62,7 @@ export function Review({ id }: { id: string }) {
           <h1 className="font-display text-xl">{s.title}</h1>
           <p className="mt-1 text-sm text-muted">
             {LABELS[s.product]}, {LABELS[s.channel]}{s.partnerId && `, ${partnerName(s.partnerId)}`}. Submitted by {s.submitterName}.
-            {s.assetUrl && <> <a href={s.assetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand underline">Open creative</a></>}
+            {s.assetUrl && <> <a href={s.assetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand underline">Open creative</a> (not screened, so check it yourself)</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -94,6 +95,7 @@ export function Review({ id }: { id: string }) {
                 : <MarkedCopy body={version.body} items={version.findings.filter((f) => f.status !== "dismissed")} active={active} onPick={(f) => pick(f as number)} />}
             </div>
           </section>
+          {version.poster && <PosterPanel key={version.poster.id} poster={version.poster} body={version.body} />}
           <section className="panel">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
               <h2 className="text-sm font-semibold">Findings <span className="font-normal text-muted tabular-nums">{version.findings.length}</span></h2>
@@ -208,6 +210,8 @@ function Decide({ s, busy, act }: { s: Detail; busy: boolean; act: (path: string
 
 function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Promise<unknown> }) {
   const [text, setText] = useState(body);
+  const [posterId, setPosterId] = useState<number | null>(null);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
@@ -215,7 +219,7 @@ function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Pr
     setBusy(true);
     setError("");
     try {
-      await api(`/submissions/${s.id}/versions`, { body: text, expectedVersion: s.currentVersion });
+      await api(`/submissions/${s.id}/versions`, { body: text, expectedVersion: s.currentVersion, posterId });
       await onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -227,7 +231,8 @@ function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Pr
       <div className="panel p-5">
         <label htmlFor="revise" className="mb-2 block text-sm font-semibold">Revise and resubmit</label>
         <textarea id="revise" className="field min-h-56 leading-6" required maxLength={20000} value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="mt-3 space-y-3"><ErrorNote>{error}</ErrorNote><button className="btn btn-primary" disabled={busy || text.trim() === body.trim()}>{busy ? "Submitting…" : `Submit version ${s.currentVersion + 1}`}</button></div>
+        <div className="mt-4"><PosterDrop onPoster={setPosterId} onBusy={setReading} setBody={setText} /></div>
+        <div className="mt-3 space-y-3"><ErrorNote>{error}</ErrorNote><button className="btn btn-primary" disabled={busy || reading || text.trim() === body.trim()}>{reading ? "Reading the poster…" : busy ? "Submitting…" : `Submit version ${s.currentVersion + 1}`}</button></div>
       </div>
       <Preflight input={{ body: text, product: s.product, channel: s.channel, partnerId: s.partnerId }} />
     </form>
