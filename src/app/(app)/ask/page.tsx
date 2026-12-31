@@ -52,8 +52,8 @@ export default function Ask() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-11.5rem)] max-w-3xl flex-col md:min-h-[calc(100dvh-3rem)]">
       <div aria-hidden className={`chat-glow pointer-events-none fixed inset-0 -z-10 transition-opacity duration-700 md:left-56 ${empty ? "" : "opacity-0"}`} />
-      <div className="flex h-9 items-center justify-between">
-        <h1 className="text-lg font-medium">ObsequioGPT</h1>
+      <h1 className="sr-only">ObsequioGPT</h1>
+      <div className="flex h-9 items-center justify-end">
         {!empty && <button className="flex cursor-pointer items-center gap-2 rounded-full bg-subtle px-4 py-2 text-sm hover:bg-emphasis disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => { save([]); setError(""); box.current?.focus(); }}><SquarePen className="size-4" aria-hidden />New chat</button>}
       </div>
       {empty && (

@@ -1,0 +1,10 @@
+{
+  "title": "Quickstart",
+  "defaultOpen": true,
+  "pages": [
+    "internal-marketer",
+    "compliance-reviewer",
+    "corporate-affiliate",
+    "independent-affiliate"
+  ]
+}
