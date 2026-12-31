@@ -50,7 +50,7 @@ export function Review({ id }: { id: string }) {
   }
   const pick = (fid: number) => {
     setActive(fid);
-    document.getElementById(`finding-${fid}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    document.getElementById(`finding-${fid}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
   return (
@@ -78,7 +78,7 @@ export function Review({ id }: { id: string }) {
       </div>
       {problem && <div className="mb-4"><ErrorNote>{problem}</ErrorNote></div>}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_420px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           <section className="panel">
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 text-sm">
@@ -94,12 +94,6 @@ export function Review({ id }: { id: string }) {
                 : <MarkedCopy body={version.body} items={version.findings.filter((f) => f.status !== "dismissed")} active={active} onPick={(f) => pick(f as number)} />}
             </div>
           </section>
-          {!reviewer && s.status === "changes_requested" && <Revise key={current.id} s={s} body={current.body} onDone={() => { setShown(null); return mutate(); }} />}
-          <History s={s} busy={busy} comment={(text) => act(`/submissions/${s.id}/comments`, { text })} />
-        </div>
-
-        <div className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
-          {canJudge && <Decide key={current.id} s={s} busy={busy} act={act} />}
           <section className="panel">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
               <h2 className="text-sm font-semibold">Findings <span className="font-normal text-muted tabular-nums">{version.findings.length}</span></h2>
@@ -130,7 +124,12 @@ export function Review({ id }: { id: string }) {
               </ul>
             </section>
           )}
+          {canJudge && <Decide key={current.id} s={s} busy={busy} act={act} />}
+          {!reviewer && s.status === "changes_requested" && <Revise key={current.id} s={s} body={current.body} onDone={() => { setShown(null); return mutate(); }} />}
+          {reviewer && s.status !== "in_review" && <NextDue id={s.id} />}
         </div>
+        {/* After the copy in the source, so on a phone the copy comes first. */}
+        <Timeline s={s} busy={busy} comment={(text) => act(`/submissions/${s.id}/comments`, { text })} />
       </div>
     </>
   );
@@ -235,36 +234,42 @@ function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Pr
   );
 }
 
-function History({ s, busy, comment }: { s: Detail; busy: boolean; comment: (t: string) => Promise<boolean> }) {
-  const reviewer = useUser().role === "reviewer";
-  const [text, setText] = useState("");
-  const queue = useApi<ListItem[]>(reviewer && s.status !== "in_review" ? "/submissions" : null);
-  const next = queue.data?.find((i) => i.status === "in_review" && i.id !== s.id);
+function NextDue({ id }: { id: number }) {
+  const next = useApi<ListItem[]>("/submissions").data?.find((i) => i.status === "in_review" && i.id !== id);
+  if (!next) return null;
   return (
-    <>
-      {next && (
-        <div className="panel flex items-center justify-between gap-3 px-4 py-3 text-sm">
-          <span>Next due: <b className="font-medium">{next.title}</b></span>
-          <Link className="btn btn-primary" href={`/submissions/${next.id}`}>Review next</Link>
-        </div>
-      )}
-      <section className="panel p-5">
-        <h2 className="mb-3 text-sm font-semibold">History</h2>
-        <ol className="space-y-3 text-sm">
-          {s.events.map((e) => (
-            <li key={e.id}>
-              <span className="font-medium">{e.actorName ?? e.actor}</span> {EVENT[e.type] ?? e.type}
-              {e.type === "assigned" ? ` ${userName(e.detail)}` : ` (version ${e.version})`}
-              <time className="ml-2 text-xs text-muted" dateTime={e.createdAt}>{dateTime(e.createdAt)}</time>
-              {e.detail && e.type !== "assigned" && <p className="mt-0.5 whitespace-pre-wrap text-muted">{e.detail}</p>}
-            </li>
-          ))}
-        </ol>
-        <form className="mt-4 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await comment(text)) setText(""); }}>
-          <input className="field" placeholder="Add a comment" aria-label="Comment" required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn" disabled={busy || !text.trim()}>Post</button>
-        </form>
-      </section>
-    </>
+    <div className="panel flex items-center justify-between gap-3 px-4 py-3 text-sm">
+      <span>Next due: <b className="font-medium">{next.title}</b></span>
+      <Link className="btn btn-primary" href={`/submissions/${next.id}`}>Review next</Link>
+    </div>
+  );
+}
+
+/** Decisions stand out. Everything else is a neutral dot. */
+const DOT: Record<string, string> = { approved: "bg-ok", rejected: "bg-high", approval_revoked: "bg-high", changes_requested: "bg-medium" };
+
+function Timeline({ s, busy, comment }: { s: Detail; busy: boolean; comment: (t: string) => Promise<boolean> }) {
+  const [text, setText] = useState("");
+  return (
+    <aside aria-labelledby="timeline" className="min-w-0 lg:sticky lg:top-4 lg:order-first lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-2">
+      <h2 id="timeline" className="mb-4 text-sm font-semibold">Timeline</h2>
+      <ol className="text-sm">
+        {s.events.map((e, i) => (
+          <li key={e.id} className="relative pb-5 pl-6">
+            {i < s.events.length - 1 && <span aria-hidden className="absolute top-3 -bottom-1.5 left-[5px] w-px bg-line-strong" />}
+            <span aria-hidden className={`absolute top-1.5 left-0.5 size-2 rounded-full ${DOT[e.type] ?? "bg-muted"}`} />
+            <p className="break-words"><span className="font-medium">{e.actorName ?? e.actor}</span> {EVENT[e.type] ?? e.type}{e.type === "assigned" && ` ${userName(e.detail)}`}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              <time dateTime={e.createdAt}>{dateTime(e.createdAt)}</time>{e.type !== "assigned" && `, version ${e.version}`}
+            </p>
+            {e.detail && e.type !== "assigned" && <p className="mt-1.5 break-words whitespace-pre-wrap text-muted">{e.detail}</p>}
+          </li>
+        ))}
+      </ol>
+      <form className="space-y-2 p-0.5" onSubmit={async (e) => { e.preventDefault(); if (await comment(text)) setText(""); }}>
+        <textarea className="field min-h-16" placeholder="Add a comment" aria-label="Comment" required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn" disabled={busy || !text.trim()}>Post</button>
+      </form>
+    </aside>
   );
 }
