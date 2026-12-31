@@ -28,7 +28,7 @@ export default function Landing() {
             <p className="mt-6 max-w-lg text-lg text-pretty text-muted">Obsequio screens loan, card, and mortgage copy against your policies, ranks what’s risky, and gives reviewers one place to decide.</p>
             <p className="mt-5 max-w-lg border-l-2 border-accent pl-4 text-pretty"><i lang="la" className="font-medium">Obsequio</i> is Latin for “with compliance”.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/login" className="btn btn-primary rounded-full! px-6! py-3! text-base!">Try the demo</Link>
+              <Link href="/signup" className="btn btn-primary rounded-full! px-6! py-3! text-base!">Get started</Link>
               <a href="#features" className="btn rounded-full! px-6! py-3! text-base!">See key features</a>
             </div>
           </div>

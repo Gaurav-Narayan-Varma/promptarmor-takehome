@@ -49,8 +49,6 @@ export const USERS: (User & { email: string })[] = [
   { id: "maya", name: "Maya Chen", email: "maya@clearpath.example", role: "submitter", title: "Growth marketing" },
   { id: "jordan", name: "Jordan Lee", email: "jordan@lendfinder.example", role: "submitter", title: "Affiliate, LendFinder", partnerId: "lendfinder" },
 ];
-/** Public on purpose: it only opens the sample accounts above, and the login page shows it. */
-export const DEMO_PASSWORD = "clearpath-demo";
 
 export type PartnerTier = "low" | "medium" | "high";
 export const PARTNERS: { id: string; name: string; tier: PartnerTier }[] = [

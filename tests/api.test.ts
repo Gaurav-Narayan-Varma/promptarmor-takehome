@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { DEMO_PASSWORD, USERS } from "@/lib/domain";
+import { USERS } from "@/lib/domain";
+import { DEMO_PASSWORD } from "@/server/demo";
 
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
 vi.stubEnv("OPENROUTER_API_KEY", "");

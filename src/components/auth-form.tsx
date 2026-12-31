@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { DEMO_PASSWORD, USERS } from "@/lib/domain";
 import { authClient, hardNavigate } from "./auth-client";
 import { ErrorNote } from "./ui";
 
@@ -22,7 +21,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(email: string, password: string) {
+  async function submit() {
     setBusy(true);
     setError("");
     const r = await (signup ? authClient.signUp.email({ name, email, password }) : authClient.signIn.email({ email, password })).catch(() => null);
@@ -36,7 +35,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <div className="w-full max-w-md">
-      <form className="panel space-y-4 p-6 sm:p-8" onSubmit={(e) => { e.preventDefault(); submit(email, password); }}>
+      <form className="panel space-y-4 p-6 sm:p-8" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         {signup && (
           <div>
             <label htmlFor="name" className="mb-1 block text-sm font-medium">Name</label>
@@ -60,24 +59,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {signup ? "Already have an account? " : "New here? "}
         <Link href={signup ? "/login" : "/signup"} className="font-medium text-ink underline underline-offset-4">{signup ? "Sign in" : "Create an account"}</Link>
       </p>
-      {signup ? (
-        <p className="mt-6 text-center text-sm text-pretty text-muted">This is a public demo, so other visitors can see your name and anything you submit. New accounts can submit copy and track their own reviews. To see the reviewer’s side, <Link href="/login" className="underline underline-offset-4 hover:text-ink">use a demo account</Link>.</p>
-      ) : (
-      <section className="mt-8">
-        <h2 className="text-sm font-medium">Try a demo account</h2>
-        <p className="mt-0.5 text-sm text-muted">Each one sees a different side of the review. The password is <code className="font-medium text-ink">{DEMO_PASSWORD}</code></p>
-        <ul className="panel mt-3 divide-y divide-line overflow-hidden">
-          {USERS.map((u) => (
-            <li key={u.id}>
-              <button disabled={busy} onClick={() => submit(u.email, DEMO_PASSWORD)} className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-canvas disabled:opacity-50">
-                <span><span className="block font-medium">{u.name}</span><span className="text-xs text-muted">{u.email}</span></span>
-                <span className="text-right text-xs text-muted">{u.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      )}
+      {signup && <p className="mt-6 text-center text-sm text-pretty text-muted">Reviewers can see your name and anything you submit. New accounts can submit copy and track their own reviews.</p>}
     </div>
   );
 }

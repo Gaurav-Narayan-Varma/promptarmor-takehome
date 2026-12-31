@@ -8,7 +8,7 @@ export default function Privacy() {
       <h1>Privacy</h1>
       <p>This is a product demo. Please don’t enter personal, customer, or confidential information.</p>
       <h2>What we store</h2>
-      <p>If you create an account, we store your name, email address, and a hashed password. We also store the submissions, posters, comments, and decisions you make. Reviewers can see your name, a masked version of your email, and your submissions, and the reviewer demo accounts are open to anyone. For each sign-in we also store the IP address and browser type, and we use IP addresses to limit repeated login attempts.</p>
+      <p>If you create an account, we store your name, email address, and a hashed password. We also store the submissions, posters, comments, and decisions you make. Reviewers can see your name, a masked version of your email, and your submissions, and the reviewer demo accounts are shared. For each sign-in we also store the IP address and browser type, and we use IP addresses to limit repeated login attempts.</p>
       <h2>Cookies and browser storage</h2>
       <p>One cookie keeps you signed in, and your browser remembers your light or dark theme. We don’t use advertising or analytics cookies.</p>
       <h2>Who processes it</h2>

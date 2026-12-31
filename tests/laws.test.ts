@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PASSWORD, USERS } from "@/lib/domain";
+import { USERS } from "@/lib/domain";
+import { DEMO_PASSWORD } from "@/server/demo";
 import { SOURCES, type Source } from "@/lib/sources";
 import snapshot from "@/server/regulations/snapshot.json";
 import type { Fetched, Outcome } from "@/server/regulations/fetch";

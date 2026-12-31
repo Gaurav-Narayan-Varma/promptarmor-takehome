@@ -32,13 +32,20 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 
 ## Try it
 
-From the landing page, choose **Try the demo** and pick a demo account. Sign out to switch, or create your own submitter account. Every demo account uses the password `clearpath-demo`.
+Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch, or create your own submitter account.
+
+| Email | Who |
+| --- | --- |
+| `priya@clearpath.example` | Priya, compliance reviewer |
+| `tom@clearpath.example` | Tom, compliance reviewer |
+| `maya@clearpath.example` | Maya, growth marketing |
+| `jordan@lendfinder.example` | Jordan, affiliate at LendFinder |
 
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
 2. In the queue, set **Priority** to **Low** and approve the clean items together.
 3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
 4. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
-5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 56 laws from their publishers. It takes about a minute.
+5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 30 laws from their publishers. It takes about a minute.
 6. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
 
 ## Run it
@@ -119,7 +126,7 @@ Decisions worth knowing about:
 ## Assumptions and limits
 
 - **State law is out of scope on purpose.** Federal law covers all three products, and one state's rules would add checks to every review without covering a national lender. A real launch needs the states. Submissions don't record where an ad runs, so that comes first, and then each state's policies apply only to its ads.
-- The demo accounts share a public password, shown on the login page. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
+- The demo accounts share one password, given in this README. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
 - Email addresses aren't verified, and there is no password reset or screen for managing accounts yet.
 - The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.
 - Some duties can't be judged from copy: how a mortgage partner is paid (RESPA) or whether a text list has consent (TCPA). These appear as reviewer checklist items.

@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { mergeCopy } from "@/components/poster";
-import { DEMO_PASSWORD, USERS } from "@/lib/domain";
+import { USERS } from "@/lib/domain";
+import { DEMO_PASSWORD } from "@/server/demo";
 
 const readPoster = vi.hoisted(() => vi.fn());
 const on = vi.hoisted(() => ({ ai: true }));

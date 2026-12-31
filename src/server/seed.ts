@@ -1,6 +1,7 @@
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray, ne, notInArray } from "drizzle-orm";
-import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
+import { USERS, type Channel, type Product } from "@/lib/domain";
+import { DEMO_PASSWORD } from "./demo";
 import { assess, dueDate } from "@/lib/risk";
 import { scan, type Policy } from "@/lib/rules";
 import { SOURCES } from "@/lib/sources";
