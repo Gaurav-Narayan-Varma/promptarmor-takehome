@@ -5,6 +5,7 @@ import { DEMO_PASSWORD } from "@/server/demo";
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
 vi.stubEnv("OPENROUTER_API_KEY", "");
 vi.stubEnv("DATABASE_URL", "");
+vi.stubEnv("SIGNUP_CODE", "let-me-in");
 
 const { app } = await import("@/server/api");
 const { getDb } = await import("@/server/db");
@@ -51,7 +52,7 @@ describe("login", () => {
     expect(await wrong.json()).toEqual(await unknown.json());
   });
 
-  const signUp = (o = {}) => post("/auth/sign-up/email", { name: "Sam New", email: "sam@example.com", password: "long-enough-pw", ...o });
+  const signUp = (o = {}) => post("/auth/sign-up/email", { name: "Sam New", email: "sam@example.com", password: "long-enough-pw", code: "let-me-in", ...o });
 
   it("signs people up as submitters who see only their own work", async () => {
     const r = await signUp();
@@ -70,6 +71,20 @@ describe("login", () => {
     const csv = (await call("priya", "/audit.csv")).text;
     expect(csv).toContain('"Sam New","s***@example.com"');
     expect(csv).not.toContain("sam@example.com");
+  });
+
+  it("needs the sign-up code, and lets nobody in when none is set", async () => {
+    const before = (await call("priya", "/team")).json.members.length;
+    const o = { email: "nocode@example.com" };
+    for (const code of [undefined, "", "wrong", "LET-ME-IN", 1, ["let-me-in"]]) expect((await signUp({ ...o, code })).status, String(code)).toBe(403);
+    for (const unset of ["", "  "]) {
+      vi.stubEnv("SIGNUP_CODE", unset);
+      for (const code of [undefined, "", "  ", "let-me-in"]) expect((await signUp({ ...o, code })).status).toBe(403);
+    }
+    vi.stubEnv("SIGNUP_CODE", "let-me-in");
+    expect((await signUp({ email: "priya@clearpath.example", code: "wrong" })).status).toBe(403); // doesn't reveal who has an account
+    expect((await call("priya", "/team")).json.members).toHaveLength(before);
+    expect((await signUp({ ...o, code: " let-me-in " })).status).toBe(200);
   });
 
   it("never grants a role or partner at sign-up", async () => {

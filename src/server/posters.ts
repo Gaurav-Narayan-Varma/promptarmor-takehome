@@ -8,7 +8,7 @@ import { AppError, load } from "./service";
 /** The host refuses requests over 4.5 MB, and the browser shrinks images to fit well inside this. */
 export const MAX_IMAGE = 4_000_000;
 const HOUR = 3_600_000;
-/** Each one costs an AI call, and anyone can sign up. */
+/** Each one costs an AI call. */
 const PER_HOUR = 20;
 
 /** Goes by the file's first bytes, not by what the sender calls it. */

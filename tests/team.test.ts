@@ -5,6 +5,7 @@ import { DEMO_PASSWORD } from "@/server/demo";
 
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
 vi.stubEnv("DATABASE_URL", "");
+vi.stubEnv("SIGNUP_CODE", "let-me-in");
 vi.stubEnv("OPENROUTER_API_KEY", "");
 const { app } = await import("@/server/api");
 const { getDb } = await import("@/server/db");
@@ -30,7 +31,7 @@ const sees = async (user: string, id: number) => {
   return one;
 };
 const join = async (id: string, name: string) => {
-  const r = await call(null, "/auth/sign-up/email", { name, email: `${id}@example.com`, password: "long-enough-pw" });
+  const r = await call(null, "/auth/sign-up/email", { name, email: `${id}@example.com`, password: "long-enough-pw", code: "let-me-in" });
   cookies.set(id, r.cookie);
   return r.json.user.id as string;
 };
@@ -69,7 +70,7 @@ it("lets only the owner change roles, and never the owner's own", async () => {
 
 it("starts sign-ups as independent affiliates, whatever they ask for", async () => {
   const id = await join("sam", "Sam New");
-  const tried = await call(null, "/auth/sign-up/email", { name: "X", email: "x@example.com", password: "long-enough-pw", owner: true, type: "internal" });
+  const tried = await call(null, "/auth/sign-up/email", { name: "X", email: "x@example.com", password: "long-enough-pw", code: "let-me-in", owner: true, type: "internal" });
   const members = (await call("priya", "/team")).json.members as { id: string; name: string; type: string; owner: boolean }[];
   expect(members.find((m) => m.id === id)).toMatchObject({ type: "independent_affiliate", owner: false });
   const x = members.find((m) => m.name === "X");

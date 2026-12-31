@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { MemberType, Role, User } from "@/lib/domain";
 import { getDb, type Db } from "./db";
 import { account, rateLimit, session, user, verification } from "./schema";
@@ -8,6 +9,13 @@ import { account, rateLimit, session, user, verification } from "./schema";
 /** Sign-in works only on these addresses. The second is the original one, kept so old links still work. */
 const SITES = ["obsequio-app.vercel.app", "promptarmor-takehome.vercel.app"];
 const hosts = process.env.VERCEL ? [...SITES, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL].filter((h) => !!h) as string[] : [];
+
+const digest = (s: string) => createHash("sha256").update(s).digest();
+/** With no SIGNUP_CODE set, nobody can sign up. */
+function codeMatches(sent: unknown) {
+  const code = process.env.SIGNUP_CODE?.trim();
+  return !!code && typeof sent === "string" && timingSafeEqual(digest(sent.trim()), digest(code));
+}
 
 const create = (db: Db) =>
   betterAuth({
@@ -19,10 +27,16 @@ const create = (db: Db) =>
       protocol: hosts.length ? "https" : "http",
       fallback: hosts.length ? `https://${hosts[0]}` : "http://localhost:3000",
     },
-    // Anyone can sign up, but only ever as an independent affiliate who sees their own work (see the defaults below).
+    // People with the sign-up code can join, but only ever as an independent affiliate who sees their own work (see the defaults below).
     emailAndPassword: { enabled: true },
     // Names appear in the audit log, so they can't be changed after sign-up.
     disabledPaths: ["/update-user"],
+    hooks: {
+      // Checked here and not only in the form, so a direct request needs the code too.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-up/email" && !codeMatches(ctx.body?.code)) throw new APIError("FORBIDDEN", { code: "INVALID_SIGNUP_CODE", message: "That sign-up code isn’t right." });
+      }),
+    },
     databaseHooks: {
       user: {
         create: {

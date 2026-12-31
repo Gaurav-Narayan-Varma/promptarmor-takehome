@@ -32,7 +32,7 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 
 ## Try it
 
-Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch.
+Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch. Creating an account needs the sign-up code (`SIGNUP_CODE` below).
 
 | Email | Who |
 | --- | --- |
@@ -90,6 +90,7 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 | `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
 | `BETTER_AUTH_SECRET` | Signs login sessions. **Required in production** (`openssl rand -base64 32`). Development has a built-in fallback |
 | `CRON_SECRET` | Lets the weekly law check run. Vercel sends it with the request. Without it, only the button works |
+| `SIGNUP_CODE` | The code people need to create an account, checked on the server. **Without it, nobody can sign up** |
 | `SITE_PASSWORD` | Optional. Puts the whole site behind one shared password (any username). Without it, the site is public. The weekly law check is exempt and relies on `CRON_SECRET` |
 | `OPENROUTER_API_KEY` | Turns on AI screening through [OpenRouter](https://openrouter.ai). Without it, submissions are labelled "Wording checks only", and reviewers get the judgement policies as a checklist. Every submission uses it, including ones from people who sign up, so give the key a spending limit |
 | `OPENROUTER_MODEL` | Optional. The model to use, `anthropic/claude-opus-5.6` by default. It must support structured outputs. Evals can pick another from `src/lib/models.ts` for a single run |
@@ -123,14 +124,14 @@ Decisions worth knowing about:
 - **Failure means more review, not less.** If AI screening fails, the item is never low priority and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
 - **Eval runs work in the background** with Next.js `after()`, saving each result to Postgres. The host stops background work after five minutes, so a longer run ends as "stopped" and someone has to resume it. It keeps the answers it has. A job queue such as Inngest would resume by itself.
-- **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is an independent affiliate who sees only their own work. The workspace owner changes roles on the Team tab, and each change is kept in an append-only table.
+- **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up, which takes a code, is an independent affiliate who sees only their own work. The workspace owner changes roles on the Team tab, and each change is kept in an append-only table.
 - **The audit log is append-only in the database**, enforced by a trigger as well as the API.
 
 ## Assumptions and limits
 
 - **State law is out of scope on purpose.** Federal law covers all three products, and one state's rules would add checks to every review without covering a national lender. A real launch needs the states. Submissions don't record where an ad runs, so that comes first, and then each state's policies apply only to its ads.
 - The demo accounts share one password, given in this README. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
-- The site has no sign-up page, but the auth API still accepts sign-ups. Set `disableSignUp` in `src/server/auth.ts` to close it.
+- Everyone signs up with the same code, so it can't show who invited whom. Change it in Vercel if it gets out.
 - Email addresses aren't verified, and there is no password reset. The owner can change roles, but can't invite or remove people, or hand over ownership, yet.
 - There is one workspace per deployment. Serving several lenders would mean scoping every table to a workspace.
 - The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.
