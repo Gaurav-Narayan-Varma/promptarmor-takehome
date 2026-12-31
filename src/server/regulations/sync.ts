@@ -89,7 +89,8 @@ export async function runSync(db: Db, id: number) {
   return (await db.query.lawSyncs.findFirst({ where: eq(lawSyncs.id, id) }))!;
 }
 
-export async function listLaws(db: Db) {
+export async function listLaws(db: Db, user: User) {
+  const reviewer = user.role === "reviewer";
   const [rows, used, notices, syncs] = await Promise.all([
     db.select().from(laws),
     db.select({ id: policies.id, status: policies.status, basis: policies.basis, lawChanged: policies.lawChanged }).from(policies),
@@ -106,14 +107,15 @@ export async function listLaws(db: Db) {
         policies: used.filter((p) => p.status === "active" && p.basis.some((b) => b.sourceId === id)).length,
       };
     }),
-    toReview: used.filter((p) => p.lawChanged.length).length,
+    toReview: reviewer ? used.filter((p) => p.lawChanged.length).length : 0,
     notices,
-    syncs: syncs.map(({ sync, actorName }) => ({ ...sync, actorName })),
+    syncs: syncs.map(({ sync, actorName }) => (reviewer ? { ...sync, actorName } : { ...sync, actor: "", actorName: null, error: null })),
     running: running(syncs[0]?.sync),
   };
 }
 
-export async function lawDetail(db: Db, id: string) {
+export async function lawDetail(db: Db, user: User, id: string) {
+  const reviewer = user.role === "reviewer";
   const source = sourceOf(id);
   const law = source && (await db.query.laws.findFirst({ where: eq(laws.id, id) }));
   if (!source || !law) throw new AppError(404, "Law not found.");
@@ -122,12 +124,12 @@ export async function lawDetail(db: Db, id: string) {
     db.select().from(policies).orderBy(policies.title),
   ]);
   return {
-    ...law, law: source.law, citation: source.citation, jurisdiction: source.jurisdiction,
+    ...law, ...(!reviewer && { draftStatus: null, draftStartedAt: null }), law: source.law, citation: source.citation, jurisdiction: source.jurisdiction,
     /** The wording before the latest change, to compare with. */
     previous: versions[1] ? { text: versions[1].text, fetchedAt: versions[1].fetchedAt } : null,
-    policies: all.flatMap((p) => {
+    policies: all.filter((p) => reviewer || p.status === "active").flatMap((p) => {
       const quotes = p.basis.filter((b) => b.sourceId === id).map((b) => ({ quote: b.quote, found: quoteFound(law.text, b.quote) }));
-      return quotes.length ? [{ id: p.id, title: p.title, status: p.status, flagged: p.lawChanged.includes(id), quotes }] : [];
+      return quotes.length ? [{ id: p.id, title: p.title, status: p.status, flagged: reviewer && p.lawChanged.includes(id), quotes }] : [];
     }),
   };
 }

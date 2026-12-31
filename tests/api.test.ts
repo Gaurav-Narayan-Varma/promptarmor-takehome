@@ -244,12 +244,25 @@ describe("compliance library", () => {
   const edit = (id: string, expectedVersion: number, o = {}, note = "Because") => call("priya", `/policies/${id}`, { policy: { ...policy, ...o }, expectedVersion, note });
   const found = async (id: number) => (await call("priya", `/submissions/${id}`)).json.versions.at(-1).findings as { id: number; ruleId: string; status: string }[];
 
-  it("is for reviewers, and shows submitters only the active checks", async () => {
-    for (const u of ["maya", "jordan"]) {
-      expect((await call(u, "/policies")).status).toBe(403);
-      expect((await call(u, "/policies", { policy })).status).toBe(403);
+  it("can be read by submitters, who see only what's in force and can't change it", async () => {
+    const draft = (await add({ status: "draft", title: "Secret draft" })).json.id;
+    const live = (await add({ title: "Readable", phrases: ["readable phrase"] })).json.id;
+    await edit(live, 1, { title: "Readable", phrases: ["readable phrase"], severity: "low" }, "Private reasoning");
+    const shown = (await call("priya", "/policies")).json.policies.filter((p: { status: string }) => p.status === "active").length;
+    for (const u of ["maya", "jordan", "alex"]) {
+      const all = await call(u, "/policies");
+      expect([all.status, all.json.policies.length]).toEqual([200, shown]);
+      expect(all.text).not.toContain("Secret draft");
+      expect((await call(u, `/policies/${draft}`)).status).toBe(404);
+      const one = await call(u, `/policies/${live}`);
+      expect([one.status, one.json.policy.title, one.json.history, one.json.reviews]).toEqual([200, "Readable", [], []]);
+      expect(one.text).not.toContain("Private reasoning");
+      for (const [path, body] of [["/policies", { policy }], [`/policies/${live}`, { policy, expectedVersion: 2, note: "x" }], [`/policies/${live}/confirm`, { version: 2, lawIds: [], note: "x" }], ["/suggestions/1/approve", { wording: null }], ["/suggestions/1/dismiss", { note: "x" }]] as const)
+        expect((await call(u, path, body)).status, path).toBe(403);
+      expect((await call(u, "/suggestions")).status).toBe(403);
     }
-    await add({ status: "draft", title: "Secret draft" });
+    expect((await call("priya", `/policies/${live}`)).json.policy.version).toBe(2);
+    expect((await call(null, "/policies")).status).toBe(401);
     const active = await call("maya", "/policies/active");
     expect(active.status).toBe(200);
     expect(active.text).not.toContain("Secret draft");

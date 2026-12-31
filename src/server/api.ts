@@ -114,6 +114,11 @@ const startAi = async (...versionIds: number[]) => {
 
 app.get("/team", async (c) => c.json(await team(await getDb(), c.var.user)));
 app.get("/policies/active", async (c) => c.json(await svc.activePolicies(await getDb())));
+// Everyone can read the library. Changing it comes after the reviewer check below.
+app.get("/policies", async (c) => c.json(await svc.listPolicies(await getDb(), c.var.user)));
+app.get("/policies/:id", async (c) => c.json(await svc.policyDetail(await getDb(), c.var.user, c.req.param("id"))));
+app.get("/laws", async (c) => c.json(await sync.listLaws(await getDb(), c.var.user)));
+app.get("/laws/:id", async (c) => c.json(await sync.lawDetail(await getDb(), c.var.user, c.req.param("id"))));
 
 /** Opening the queue or a submission picks up any screening that was left stranded. */
 const resumeAi = async () => {
@@ -240,8 +245,6 @@ app.post(
   },
 );
 
-app.get("/policies", async (c) => c.json(await svc.listPolicies(await getDb())));
-app.get("/policies/:id", async (c) => c.json(await svc.policyDetail(await getDb(), c.req.param("id"))));
 
 const save = async (user: User, id: string | null, policy: svc.PolicyInput, expected: number, note: string) => {
   const { versionIds, ...r } = await svc.savePolicy(await getDb(), user, id, policy, expected, note);
@@ -261,8 +264,6 @@ app.post("/policies/:id/confirm", json(z.object({ version: z.int(), lawIds: z.ar
   return c.json({ ok: true });
 });
 
-app.get("/laws", async (c) => c.json(await sync.listLaws(await getDb())));
-app.get("/laws/:id", async (c) => c.json(await sync.lawDetail(await getDb(), c.req.param("id"))));
 app.post("/laws/sync", async (c) => {
   const db = await getDb();
   const id = await sync.startSync(db, "manual", c.var.user.id);

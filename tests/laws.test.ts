@@ -154,10 +154,13 @@ describe("syncing the law", () => {
     await Promise.all(pending.splice(0));
   });
 
-  it("is for reviewers, and for the scheduler with its secret", async () => {
+  it("can be read by everyone, and checked by reviewers and by the scheduler with its secret", async () => {
     for (const u of ["maya", "jordan"]) {
-      expect((await call(u, "/laws")).status).toBe(403);
-      expect((await call(u, "/laws/usc-15-45")).status).toBe(403);
+      const { json } = await call(u, "/laws");
+      expect([json.laws.length, json.toReview, json.syncs.some((s: { actorName: string | null; actor: string }) => s.actorName || s.actor)]).toEqual([SOURCES.length, 0, false]);
+      const law = await call(u, "/laws/usc-15-45");
+      expect([law.status, law.json.text.length > 100, law.json.policies.some((p: { flagged: boolean }) => p.flagged)]).toEqual([200, true, false]);
+      expect((await call(u, "/laws/usc-15-45/suggest", {})).status).toBe(403);
       expect((await call(u, "/laws/sync", {})).status).toBe(403);
     }
     expect((await call(null, "/cron/laws")).status).toBe(401);

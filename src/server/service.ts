@@ -374,14 +374,16 @@ export async function savePolicy(db: Db, user: User, id: string | null, input: P
   });
 }
 
-export const listPolicies = async (db: Db) => ({
-  policies: await db.select().from(policies).where(notInArray(policies.id, RETIRED)).orderBy(policies.title),
-  aiEnabled: aiEnabled(),
-});
+/** Submitters read what's in force. Drafts, flags and notes are the compliance team's own work. */
+export async function listPolicies(db: Db, user: User) {
+  const rows = await db.select().from(policies).where(and(notInArray(policies.id, RETIRED), user.role === "reviewer" ? undefined : eq(policies.status, "active"))).orderBy(policies.title);
+  return { policies: user.role === "reviewer" ? rows : rows.map((p) => ({ ...p, lawChanged: [] })), aiEnabled: aiEnabled() };
+}
 
-export async function policyDetail(db: Db, id: string) {
+export async function policyDetail(db: Db, user: User, id: string) {
+  const reviewer = user.role === "reviewer";
   const policy = await db.query.policies.findFirst({ where: eq(policies.id, id) });
-  if (!policy) throw new AppError(404, "Policy not found.");
+  if (!policy || (!reviewer && policy.status !== "active")) throw new AppError(404, "Policy not found.");
   const history = await db
     .select({ ...getTableColumns(policyVersions), actorName: users.name })
     .from(policyVersions)
@@ -397,6 +399,7 @@ export async function policyDetail(db: Db, id: string) {
     const law = texts.find((l) => l.id === b.sourceId);
     return { ...b, checkedAt: law?.checkedAt ?? null, found: !!law && quoteFound(law.text, b.quote) };
   });
+  if (!reviewer) return { policy: { ...policy, lawChanged: [] }, basis, reviews: [], history: [], locked: true, aiEnabled: aiEnabled() };
   return { policy, basis, reviews, history, locked: LOCKED.includes(id), aiEnabled: aiEnabled() };
 }
 

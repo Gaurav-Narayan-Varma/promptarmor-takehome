@@ -24,6 +24,7 @@ const REPORTING: NavItem[] = [
 const SUBMITTER: NavItem[] = [
   ["/submissions", "My submissions", Inbox],
   ["/submit", "New submission", FilePlus2],
+  ["/library", "Policies and laws", BookOpenText],
   ["/team", "Team", Users],
 ];
 

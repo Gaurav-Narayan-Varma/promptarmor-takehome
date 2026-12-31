@@ -1,20 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, useApi, type LawList } from "@/components/client";
+import { api, useApi, useUser, type LawList } from "@/components/client";
 import { LibraryTabs } from "@/components/library-tabs";
-import { ReviewerOnly } from "@/components/shell";
 import { Chip, ErrorNote, Loading, PageHead, dateTime, day, daysIn } from "@/components/ui";
-
-export default function Page() {
-  return <ReviewerOnly><Laws /></ReviewerOnly>;
-}
 
 const DAY = 86_400_000;
 const olderThan = (iso: string, days: number) => Date.now() - new Date(iso).getTime() > days * DAY;
 type Law = LawList["laws"][number];
 
-function Laws() {
+export default function Laws() {
+  const reviewer = useUser().role === "reviewer";
   const { data, error, mutate } = useApi<LawList>("/laws", { refreshInterval: (d) => (d?.running ? 3000 : 0) });
   const [q, setQ] = useState("");
   const [problem, setProblem] = useState("");
@@ -38,8 +34,8 @@ function Laws() {
   const busy = data.running || starting;
   return (
     <>
-      <PageHead title="Compliance library" sub="The official text of the laws your policies rest on, checked every week for changes.">
-        <button className="btn btn-primary" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check for changes"}</button>
+      <PageHead title={reviewer ? "Compliance library" : "Policies and laws"} sub={`The official text of the laws ${reviewer ? "your" : "the"} policies rest on, checked every week for changes.`}>
+        {reviewer && <button className="btn btn-primary" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check for changes"}</button>}
       </PageHead>
       <LibraryTabs />
       <div className="mb-4 space-y-2" role="status">
@@ -88,6 +84,7 @@ function LawStatus({ law }: { law: Law }) {
 }
 
 function LastCheck({ data }: { data: LawList }) {
+  const reviewer = useUser().role === "reviewer";
   const [latest] = data.syncs;
   if (data.running) return <p className="text-sm text-muted">Reading the official sources. This takes about a minute, and you can leave this page.</p>;
   const good = data.syncs.find((s) => s.finishedAt && !s.error);
@@ -95,7 +92,7 @@ function LastCheck({ data }: { data: LawList }) {
   const stale = !oldest || olderThan(oldest, 8);
   return (
     <>
-      {latest?.error && <p className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">The last check didn’t work: {latest.error}</p>}
+      {reviewer && latest?.error && <p className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">The last check didn’t work: {latest.error}</p>}
       <p className="text-sm text-muted">
         {good ? <>Last checked {dateTime(good.finishedAt!)} {good.trigger === "weekly" ? "by the weekly check" : `by ${good.actorName ?? "a reviewer"}`}. {summary(good)}</>
           : oldest && <>Not checked yet from here. This text was collected on {day(oldest)}.</>}

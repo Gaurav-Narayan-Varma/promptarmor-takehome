@@ -3,12 +3,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CHANNELS, LABELS, PRODUCTS, type Channel, type Product, type Severity } from "@/lib/domain";
-import { WORDING } from "@/lib/wording";
-import { inScope, requiresWording, scan, type Basis, type Check, type Policy, type PolicySource, type PolicyStatus } from "@/lib/rules";
+import { inScope, scan, type Basis, type Check, type Policy, type PolicySource, type PolicyStatus } from "@/lib/rules";
 import { SOURCES, sourceOf } from "@/lib/sources";
-import { api, useApi, type ListItem, type PolicyDetail } from "./client";
+import { api, useApi, useUser, type ListItem, type PolicyDetail } from "./client";
 import { MarkedCopy } from "./copy";
 import { CHECK_LABEL, SOURCE_LABEL, STATUS_LABEL } from "./policy";
+import { PolicyRead, Wording } from "./policy-read";
 import { ReviewerOnly } from "./shell";
 import { ErrorNote, Loading, PageHead, dateTime, day } from "./ui";
 
@@ -18,13 +18,15 @@ const BLANK: Policy = {
 };
 
 export function PolicyPage({ id }: { id: string }) {
-  return <ReviewerOnly>{id === "new" ? <Editor policy={BLANK} /> : <Existing id={id} />}</ReviewerOnly>;
+  return id === "new" ? <ReviewerOnly><Editor policy={BLANK} /></ReviewerOnly> : <Existing id={id} />;
 }
 
 function Existing({ id }: { id: string }) {
+  const reviewer = useUser().role === "reviewer";
   // No refetch on focus: it would throw away what someone is typing.
   const { data, error, mutate } = useApi<PolicyDetail>(`/policies/${id}`, { revalidateOnFocus: false });
   if (!data) return <Loading error={error} />;
+  if (!reviewer) return <PolicyRead detail={data} />;
   return <Editor key={data.policy.version} policy={data.policy} detail={data} reload={mutate} />;
 }
 
@@ -158,23 +160,10 @@ function Scope<T extends string>({ name, all, value, onToggle }: { name: string;
 }
 
 function BuiltIn({ id }: { id: string }) {
-  const wording = WORDING[id];
   return (
     <div>
       <p className={label}>How it’s checked</p>
-      {wording && (
-        <div className="rounded-lg border border-line p-3 text-sm">
-          <p className="font-medium">{CHECK_LABEL.built_in}</p>
-          <p className="mt-1 text-muted">{requiresWording(id) ? "Flags copy that has none of these" : "Flags copy that uses any of these"}</p>
-          <ul className="mt-2 space-y-2">
-            {wording.groups.map((g) => (
-              <li key={g[0]} className="flex flex-wrap gap-1.5">{g.map((x) => <span key={x} className="rounded-md bg-subtle px-2 py-0.5">{x}</span>)}</li>
-            ))}
-          </ul>
-          {wording.unless && <p className="mt-3"><span className="font-medium">Not flagged if</span> {wording.unless.text}.</p>}
-          {wording.note && <p className="mt-2 text-muted">{wording.note}</p>}
-        </div>
-      )}
+      <Wording id={id} />
       <p className="mt-2 text-xs text-muted">This check is built in, so its wording can’t be edited. You can change everything else about the policy. To flag other wording, add another policy. When AI is on, it also looks for copy that breaks the policy in different words.</p>
     </div>
   );

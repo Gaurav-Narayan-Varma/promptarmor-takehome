@@ -162,7 +162,6 @@ function FindingRow({ f, active, busy, canJudge, onPick, resolve }: {
   f: Finding; active: boolean; busy: boolean; canJudge: boolean; onPick: () => void;
   resolve: (s: "open" | "accepted" | "dismissed", reason: string) => Promise<boolean>;
 }) {
-  const reviewer = useUser().role === "reviewer";
   const [reason, setReason] = useState<string | null>(null);
   const done = f.status !== "open";
   return (
@@ -177,7 +176,7 @@ function FindingRow({ f, active, busy, canJudge, onPick, resolve }: {
           <p className="mt-2">{f.rationale}</p>
           <p className="mt-2 rounded-md bg-brand-soft px-3 py-2">{f.suggestion}</p>
           <p className="mt-2 text-xs text-muted">{f.citation}{f.source === "ai" && (f.ruleId === "ai" ? ". Found by AI, so verify the citation." : ". Found by AI.")}
-            {reviewer && f.ruleId !== "ai" && <> <Link href={`/library/${f.ruleId}`} className="underline hover:text-ink">See policy</Link></>}</p>
+            {f.ruleId !== "ai" && <> <Link href={`/library/${f.ruleId}`} className="underline hover:text-ink">See policy</Link></>}</p>
         </>
       )}
       {done && <p className="mt-2 text-xs font-medium">{f.status === "accepted" ? "Confirmed: needs a fix" : `Dismissed${f.resolution ? `: ${f.resolution}` : ""}`}</p>}

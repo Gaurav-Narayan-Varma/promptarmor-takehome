@@ -69,7 +69,7 @@ it("gives the AI only active policies that apply, including new ones", async () 
 it("discards an AI run that a policy change has overtaken", async () => {
   const db = await getDb();
   const { id, versionId } = await svc.createSubmission(db, maya, input);
-  const tone = (await svc.policyDetail(db, "respectful-tone")).policy;
+  const tone = (await svc.policyDetail(db, USERS[0], "respectful-tone")).policy;
   aiScan.mockImplementationOnce(async () => {
     const r = await svc.savePolicy(db, priya, "respectful-tone", { ...tone, severity: "medium" }, tone.version, "Raise it");
     expect(r.versionIds).toContain(versionId);

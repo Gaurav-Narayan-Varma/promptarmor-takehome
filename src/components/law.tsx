@@ -2,17 +2,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { JURISDICTIONS } from "@/lib/sources";
-import { api, useApi, type LawDetail } from "./client";
+import { api, useApi, useUser, type LawDetail } from "./client";
 import { useSuggestions } from "./library-tabs";
 import { Diff } from "./copy";
-import { ReviewerOnly } from "./shell";
 import { ErrorNote, Loading, PageHead, day, daysIn } from "./ui";
 
 export function LawPage({ id }: { id: string }) {
-  return <ReviewerOnly><Law id={id} /></ReviewerOnly>;
-}
-
-function Law({ id }: { id: string }) {
+  const reviewer = useUser().role === "reviewer";
   const { data, error } = useApi<LawDetail>(`/laws/${id}`);
   const [compare, setCompare] = useState(true);
   if (!data) return <Loading error={error} />;
@@ -47,10 +43,10 @@ function Law({ id }: { id: string }) {
           <section className="panel p-4 text-sm">
             <dl className="space-y-2">{facts.map(([k, v]) => v && <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
           </section>
-          <Suggest id={id} />
+          {reviewer && <Suggest id={id} />}
           <section className="panel p-4 text-sm">
             <h2 className="font-semibold">Policies that rest on it</h2>
-            {!data.policies.length ? <p className="mt-2 text-muted">None yet. You can link it from any policy.</p> : (
+            {!data.policies.length ? <p className="mt-2 text-muted">None yet.{reviewer && " You can link it from any policy."}</p> : (
               <ul className="mt-3 space-y-3">
                 {data.policies.map((p) => (
                   <li key={p.id}>
