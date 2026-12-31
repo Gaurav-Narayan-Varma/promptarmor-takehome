@@ -81,6 +81,7 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 | `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
 | `BETTER_AUTH_SECRET` | Signs login sessions. **Required in production** (`openssl rand -base64 32`). Development has a built-in fallback |
 | `CRON_SECRET` | Lets the weekly law check run. Vercel sends it with the request. Without it, only the button works |
+| `SITE_PASSWORD` | Optional. Puts the whole site behind one shared password (any username). Without it, the site is public. The weekly law check is exempt and relies on `CRON_SECRET` |
 | `OPENROUTER_API_KEY` | Turns on AI screening through [OpenRouter](https://openrouter.ai). Without it, submissions are labelled "Wording checks only", and reviewers get the judgement policies as a checklist. Every submission uses it, including ones from people who sign up, so give the key a spending limit |
 | `OPENROUTER_MODEL` | Optional. The model to use, `anthropic/claude-opus-5.6` by default. It must support structured outputs. Evals can pick another from `src/lib/models.ts` for a single run |
 
