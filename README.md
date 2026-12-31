@@ -58,7 +58,7 @@ The library rests on 56 federal and California laws, listed in `src/lib/sources.
 | Law | Fetched from |
 |---|---|
 | Federal regulations (Reg Z, B, N, X, TCPA, CAN-SPAM, FTC guides) and the official Reg Z commentary | eCFR API |
-| Federal statutes (Dodd-Frank, FTC Act, TILA-related, RESPA, FCRA, Fair Housing) | US Code, House of Representatives |
+| Federal statutes (Dodd-Frank, FTC Act, CAN-SPAM, TCPA, RESPA, FCRA, Fair Housing) | US Code, House of Representatives |
 | California statutes (CFL, CCFPL, UCL, CCPA, CalFIPA) | The Legislature's official bulk download. Its website doesn't allow bots, so pages there are linked and never scraped |
 | California regulations (10 CCR, 11 CCR) | Cornell Legal Information Institute, at the crawl rate it asks for. This is a republisher, not the state |
 | New and proposed rules | Federal Register API |
