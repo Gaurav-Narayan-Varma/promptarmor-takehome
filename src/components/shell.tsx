@@ -9,14 +9,18 @@ import { Logo } from "./logo";
 import { ThemeToggle } from "./theme";
 import { UserProvider, useApi, useUser } from "./client";
 
-const REVIEWER: [string, string, LucideIcon][] = [
+type NavItem = [string, string, LucideIcon];
+const REVIEWER: NavItem[] = [
   ["/submissions", "Queue", Inbox],
   ["/library", "Library", BookOpenText],
-  ["/insights", "Insights", ChartNoAxesColumn],
   ["/evals", "Evals", FlaskConical],
+];
+/** Looking back at the work, rather than doing it. */
+const REPORTING: NavItem[] = [
+  ["/insights", "Insights", ChartNoAxesColumn],
   ["/audit", "Audit log", ScrollText],
 ];
-const SUBMITTER: [string, string, LucideIcon][] = [
+const SUBMITTER: NavItem[] = [
   ["/submissions", "My submissions", Inbox],
   ["/submit", "New submission", FilePlus2],
 ];
@@ -30,8 +34,16 @@ function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [error, setError] = useState(false);
   const { data: health } = useApi<{ ephemeral: boolean }>("/health", { revalidateOnFocus: false });
-  const nav = user.role === "reviewer" ? REVIEWER : SUBMITTER;
+  const main = user.role === "reviewer" ? REVIEWER : SUBMITTER;
+  const reporting = user.role === "reviewer" ? REPORTING : [];
   const current = (href: string) => (path === href || path.startsWith(`${href}/`) ? "page" : undefined);
+
+  const sideLink = ([href, label, Icon]: NavItem) => (
+    <Link key={href} href={href} aria-current={current(href)}
+      className="mb-0.5 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium text-low hover:bg-subtle hover:text-ink aria-[current=page]:bg-emphasis aria-[current=page]:text-ink">
+      <Icon className="size-4" aria-hidden />{label}
+    </Link>
+  );
 
   async function signOut() {
     const r = await authClient.signOut().catch(() => null);
@@ -44,12 +56,13 @@ function Frame({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-canvas px-4 py-2.5 md:h-dvh md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:border-r md:border-b-0 md:px-3 md:py-4">
         <Logo href="/submissions" className="md:px-2" />
         <nav aria-label="Main" className="hidden md:mt-5 md:block">
-          {nav.map(([href, label, Icon]) => (
-            <Link key={href} href={href} aria-current={current(href)}
-              className="mb-0.5 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium text-low hover:bg-subtle hover:text-ink aria-[current=page]:bg-emphasis aria-[current=page]:text-ink">
-              <Icon className="size-4" aria-hidden />{label}
-            </Link>
-          ))}
+          {main.map(sideLink)}
+          {reporting.length > 0 && (
+            <div role="group" aria-labelledby="nav-reporting" className="mt-6">
+              <p id="nav-reporting" className="mb-1 px-2 text-xs font-medium text-muted">Reporting</p>
+              {reporting.map(sideLink)}
+            </div>
+          )}
         </nav>
         <div className="flex items-center gap-2.5 md:mt-auto md:gap-1.5 md:pl-2">
           <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-medium text-on-brand">{user.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
@@ -67,7 +80,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">{children}</main>
       </div>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-canvas md:hidden">
-        {nav.map(([href, label, Icon]) => (
+        {[...main, ...reporting].map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={current(href)} className="flex flex-1 flex-col items-center gap-1 py-2.5 text-xs text-muted aria-[current=page]:font-medium aria-[current=page]:text-ink">
             <Icon className="size-5" aria-hidden />{label}
           </Link>
