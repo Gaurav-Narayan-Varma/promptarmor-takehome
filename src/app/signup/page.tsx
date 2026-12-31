@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { AuthPage } from "@/components/auth-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Create your Obsequio account" };
-
+/** The site doesn't offer sign-up. Old links still land somewhere useful. */
 export default function Signup() {
-  return <AuthPage mode="signup" title="Create your account" />;
+  redirect("/login");
 }

@@ -1,4 +1,4 @@
-import { desc, eq, and, inArray, or, sql } from "drizzle-orm";
+import { desc, eq, and, inArray, or } from "drizzle-orm";
 import { WORKSPACE, partnerName, roleLabel, type MemberType, type User } from "@/lib/domain";
 import type { Db } from "./db";
 import { events, memberChanges, submissions, user as users } from "./schema";
@@ -13,8 +13,7 @@ export async function team(db: Db, user: User) {
   const [members, changes] = await Promise.all([
     db.select({
       id: users.id, name: users.name, role: users.role, type: users.type, partnerId: users.partnerId, owner: users.owner, joinedAt: users.createdAt,
-      // Masked, as in the audit log: the demo accounts are shared.
-      email: sql<string>`regexp_replace(${users.email}, '^(.).*@', '\\1***@')`,
+      email: users.email,
     }).from(users).where(visible(user)).orderBy(desc(users.owner), users.name),
     user.role !== "reviewer" ? [] : db.select({ id: memberChanges.id, actor: users.name, detail: memberChanges.detail, at: memberChanges.createdAt })
       .from(memberChanges).leftJoin(users, eq(users.id, memberChanges.actor)).orderBy(desc(memberChanges.id)).limit(20),

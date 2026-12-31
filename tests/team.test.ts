@@ -47,7 +47,7 @@ it("puts everyone in one workspace that Priya owns", async () => {
   expect(Object.fromEntries(members.map((m: { id: string; type: string }) => [m.id, m.type]))).toEqual({
     priya: null, tom: null, maya: "internal", jordan: "corporate_affiliate", alex: "independent_affiliate",
   });
-  expect(members.every((m: { email: string }) => m.email.includes("***@"))).toBe(true);
+  expect(members.map((m: { email: string }) => m.email).sort()).toEqual(USERS.map((u) => u.email).sort());
   expect(await names("maya")).toHaveLength(5);
 });
 

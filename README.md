@@ -32,7 +32,7 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 
 ## Try it
 
-Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch, or create your own submitter account.
+Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch.
 
 | Email | Who |
 | --- | --- |
@@ -130,6 +130,7 @@ Decisions worth knowing about:
 
 - **State law is out of scope on purpose.** Federal law covers all three products, and one state's rules would add checks to every review without covering a national lender. A real launch needs the states. Submissions don't record where an ad runs, so that comes first, and then each state's policies apply only to its ads.
 - The demo accounts share one password, given in this README. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
+- The site has no sign-up page, but the auth API still accepts sign-ups. Set `disableSignUp` in `src/server/auth.ts` to close it.
 - Email addresses aren't verified, and there is no password reset. The owner can change roles, but can't invite or remove people, or hand over ownership, yet.
 - There is one workspace per deployment. Serving several lenders would mean scoping every table to a workspace.
 - The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.

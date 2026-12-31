@@ -11,7 +11,7 @@ const GROUPS: Record<Kind, [string, string]> = {
   reviewer: ["Compliance", "Review every submission, decide on it, and look after the library."],
   internal: ["Internal marketers", `Work for ${WORKSPACE}. They see their own submissions, and can send copy on a partner’s behalf.`],
   corporate_affiliate: ["Corporate affiliates", "Work for a partner company. They see everything from that company and nothing from any other."],
-  independent_affiliate: ["Independent affiliates", "Promote products on their own account. They see only their own submissions. New sign-ups start here."],
+  independent_affiliate: ["Independent affiliates", "Promote products on their own account. They see only their own submissions. New accounts start here."],
 };
 const kindOf = (m: Member): Kind => m.type ?? (m.role === "reviewer" ? "reviewer" : "independent_affiliate");
 
