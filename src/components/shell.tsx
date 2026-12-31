@@ -1,5 +1,5 @@
 "use client";
-import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, Radar, ScrollText, type LucideIcon } from "lucide-react";
+import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -12,7 +12,6 @@ import { UserProvider, useApi, useUser } from "./client";
 const REVIEWER: [string, string, LucideIcon][] = [
   ["/submissions", "Queue", Inbox],
   ["/library", "Library", BookOpenText],
-  ["/monitoring", "Live monitoring", Radar],
   ["/insights", "Insights", ChartNoAxesColumn],
   ["/evals", "Evals", FlaskConical],
   ["/audit", "Audit log", ScrollText],

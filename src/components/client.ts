@@ -12,7 +12,6 @@ type Result<F extends (...a: never[]) => unknown> = Wire<Awaited<ReturnType<F>>>
 export type ListItem = Result<typeof svc.list>[number];
 export type Detail = Result<typeof svc.detail>;
 export type Finding = Detail["versions"][number]["findings"][number];
-export type MonitorItem = Result<typeof svc.monitoring>[number];
 export type Insights = Result<typeof svc.insights>;
 export type PolicyList = Result<typeof svc.listPolicies>;
 export type PolicyDetail = Result<typeof svc.policyDetail>;

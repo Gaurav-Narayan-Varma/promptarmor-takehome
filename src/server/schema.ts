@@ -1,7 +1,6 @@
 import { bigint, boolean, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { AiStatus, Channel, FindingStatus, Lane, Product, Role, Severity, Status } from "@/lib/domain";
-import type { LiveResult } from "@/lib/live-check";
-import type { Basis, Check, Policy, PolicySource, PolicyStatus, RawFinding } from "@/lib/rules";
+import type { Basis, Check, Policy, PolicySource, PolicyStatus } from "@/lib/rules";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -62,17 +61,6 @@ export const events = pgTable("events", {
   actor: text("actor").notNull(),
   type: text("type").notNull(),
   detail: text("detail").notNull().default(""),
-  createdAt: ts("created_at").notNull().defaultNow(),
-});
-
-export const liveChecks = pgTable("live_checks", {
-  id: serial("id").primaryKey(),
-  submissionId: integer("submission_id").notNull().references(() => submissions.id),
-  version: integer("version").notNull(),
-  liveBody: text("live_body").notNull(),
-  result: text("result").$type<LiveResult>().notNull(),
-  findings: jsonb("findings").$type<RawFinding[]>().notNull(),
-  checkedBy: text("checked_by").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -271,11 +259,6 @@ CREATE TABLE IF NOT EXISTS findings (
 CREATE TABLE IF NOT EXISTS events (
   id serial PRIMARY KEY, submission_id integer NOT NULL REFERENCES submissions(id), version integer NOT NULL,
   actor text NOT NULL, type text NOT NULL, detail text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS live_checks (
-  id serial PRIMARY KEY, submission_id integer NOT NULL REFERENCES submissions(id), version integer NOT NULL,
-  live_body text NOT NULL, result text NOT NULL, findings jsonb NOT NULL, checked_by text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS policies (
   id text PRIMARY KEY, version integer NOT NULL DEFAULT 1, status text NOT NULL, source text NOT NULL, severity text NOT NULL,

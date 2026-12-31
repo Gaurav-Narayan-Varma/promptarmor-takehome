@@ -147,14 +147,6 @@ describe("review workflow", () => {
     expect(r.approved).toEqual([clean]);
     expect(r.failed[0].id).toBe(risky);
   });
-
-  it("flags live copy that changed after approval, and can revoke", async () => {
-    const id = await create({ body: "ClearPath loans." });
-    await decide(id, "approved");
-    expect((await call("priya", `/submissions/${id}/live-check`, { body: "ClearPath loans. No credit check." })).json.result).toBe("violation");
-    expect((await call("priya", `/submissions/${id}/revoke`, { reason: "Live page changed" })).status).toBe(200);
-    expect((await call("priya", `/submissions/${id}`)).json.status).toBe("changes_requested");
-  });
 });
 
 describe("access", () => {

@@ -39,7 +39,7 @@ export function LogoCarousel() {
 const STORIES = [
   ["The simple ads stopped sitting behind the hard ones. We clear the fast lane first thing, then spend the day on copy that needs a person.", "Compliance lead", "ClearPath Financial"],
   ["Writers see the problem while they’re still writing. By the time a draft reaches us, the obvious claims are already gone.", "Head of marketing review", "Northgate Bank"],
-  ["A partner changed one line after approval. We compared the page, saw the difference, and revoked it the same afternoon.", "Affiliate manager", "Harborline Lending"],
+  ["When a partner sends a new version, we read only the lines that changed. Nobody starts the review over.", "Affiliate manager", "Harborline Lending"],
   ["When someone asks who approved an ad and why, we open the record instead of searching three inboxes.", "Risk officer", "Alder Credit Union"],
 ];
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { compareLive } from "@/lib/live-check";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { hasDetector, scan, type Policy, type ScanInput } from "@/lib/rules";
 import { STARTER } from "@/lib/starter";
@@ -131,14 +130,5 @@ describe("triage", () => {
     const live = new Date("2027-01-01T05:00:00Z");
     expect(dueDate(t, "fast", live)).toEqual(live);
     expect(dueDate(t, "fast", null)).toEqual(new Date("2027-01-02T00:00:00Z"));
-  });
-});
-
-describe("live check", () => {
-  const approved = { body: "ClearPath loans.", product: "personal_loan" as const, channel: "search" as const };
-  it("separates match, drift and violation", () => {
-    expect(compareLive(approved, "ClearPath   loans. ", STARTER).result).toBe("match");
-    expect(compareLive(approved, "ClearPath personal loans.", STARTER).result).toBe("drift");
-    expect(compareLive(approved, "ClearPath loans. Guaranteed approval", STARTER).result).toBe("violation");
   });
 });

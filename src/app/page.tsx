@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, BookOpenText, ChevronDown, FileText, GitCompareArrows, ListOrdered, MessageSquareText, ScanSearch, ScrollText, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpenText, ChevronDown, FileText, GitCompareArrows, ListOrdered, MessageSquareText, ScanSearch, ScrollText, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Diff, MarkedCopy } from "@/components/copy";
 import { LogoCarousel, Stories } from "@/components/customers";
@@ -24,7 +24,6 @@ const BEFORE: [string, LucideIcon, string, string][] = [
 ];
 const AFTER: [string, LucideIcon, string, string][] = [
   ["versions", GitCompareArrows, "Versions and resubmission", "Read only what changed. Rule findings you already dismissed stay dismissed."],
-  ["monitoring", Activity, "Live copy monitoring", "Compare what a partner is running with what you approved, and revoke approval if it changed."],
   ["audit", ScrollText, "Audit log and insights", "Every decision, with who, when, and which version. Export it, or see where the time goes."],
 ];
 
@@ -32,7 +31,6 @@ const STEPS = [
   ["Write", "Marketers and affiliates see policy issues, with replacement wording, before they submit."],
   ["Screen", "Rules check every submission on arrival. The result sets its risk score, lane, and due date."],
   ["Decide", "A reviewer approves it, rejects it, or sends back a note drafted from the confirmed issues."],
-  ["Watch", "Compare the live page with the approved version, and revoke approval if it has drifted."],
 ];
 
 const card = "rounded-2xl bg-panel p-5 text-sm shadow-2xl shadow-black/30";
@@ -148,20 +146,20 @@ export default function Landing() {
               <Features items={BEFORE} name="before" />
             </div>
           </section>
-          <section id="after-launch" className="grid scroll-mt-28 items-center gap-12 lg:grid-cols-2 lg:gap-20">
+          <section id="record" className="grid scroll-mt-28 items-center gap-12 lg:grid-cols-2 lg:gap-20">
             <div>
-              <h2 className="font-display text-4xl text-balance sm:text-5xl">Stay in control after it</h2>
-              <p className="mt-4 text-lg text-pretty text-muted">Three more that keep approved copy approved.</p>
+              <h2 className="font-display text-4xl text-balance sm:text-5xl">Keep every version on record</h2>
+              <p className="mt-4 text-lg text-pretty text-muted">Two more that make second reviews quicker and decisions easy to trace.</p>
               <Features items={AFTER} name="after" />
             </div>
             <div className="aurora flex min-h-[28rem] items-center justify-center rounded-3xl p-6 sm:p-10">
               <div className={`w-full max-w-sm ${card}`}>
-                <p className="mb-3 font-medium">Live copy has changed</p>
-                <Diff before="Competitive rates. Subject to credit review." after="Competitive rates. Guaranteed for every reader!" />
+                <p className="mb-3 font-medium">Changed since version 1</p>
+                <Diff before="Competitive rates. Guaranteed for every reader!" after="Competitive rates. Subject to credit review." />
                 <ul className="mt-4 space-y-1.5 border-t border-line pt-4 font-mono text-xs leading-5">
-                  <li><span className="text-muted">10:06</span> Priya approved v2</li>
-                  <li><span className="text-muted">16:20</span> Priya checked live copy</li>
-                  <li><span className="text-muted">16:24</span> Priya revoked approval</li>
+                  <li><span className="text-muted">10:06</span> Priya requested changes to v1</li>
+                  <li><span className="text-muted">16:20</span> Jordan submitted v2</li>
+                  <li><span className="text-muted">16:24</span> Priya approved v2</li>
                 </ul>
               </div>
             </div>
@@ -169,8 +167,8 @@ export default function Landing() {
         </div>
 
         <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-4 pb-28 sm:px-6">
-          <h2 className="text-center font-display text-4xl text-balance sm:text-5xl">One path from draft to live</h2>
-          <ol className="aurora mt-12 grid gap-3 rounded-3xl p-4 sm:p-8 md:grid-cols-2 lg:grid-cols-4">
+          <h2 className="text-center font-display text-4xl text-balance sm:text-5xl">One path from draft to decision</h2>
+          <ol className="aurora mt-12 grid gap-3 rounded-3xl p-4 sm:p-8 md:grid-cols-3">
             {STEPS.map(([title, text], i) => (
               <li key={title} className={`reveal ${card} p-6!`}>
                 <span aria-hidden className="grid size-8 place-items-center rounded-full bg-subtle font-medium">{i + 1}</span>

@@ -1,14 +1,13 @@
 import { hashPassword } from "better-auth/crypto";
 import { eq, ne } from "drizzle-orm";
 import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
-import { compareLive } from "@/lib/live-check";
 import { assess, dueDate } from "@/lib/risk";
 import { scan, type Policy } from "@/lib/rules";
 import { STARTER } from "@/lib/starter";
 import type { Db } from "./db";
 import snapshot from "./regulations/snapshot.json";
 import { lockLibrary, rescreen } from "./service";
-import { account, events, findings, laws, lawVersions, liveChecks, policies, policyVersions, submissions, user, versions } from "./schema";
+import { account, events, findings, laws, lawVersions, policies, policyVersions, submissions, user, versions } from "./schema";
 
 const HOUR = 3_600_000;
 
@@ -183,13 +182,6 @@ export async function seed(db: Db) {
         { submissionId: row.id, version: 2, actor: s.by!, type: "resubmitted", createdAt: at(again) },
         { submissionId: row.id, version: 2, actor: reviewer, type: "approved", createdAt: at(again - 4) },
       );
-    }
-    if (partner === "homewise" || partner === "quickcash") {
-      const liveBody = partner === "homewise" ? good : good.replace("Approval is subject to credit review.", "Guaranteed approval for every reader!");
-      const row = (await db.query.submissions.findFirst({ where: (t, { eq }) => eq(t.title, title) }))!;
-      const r = compareLive({ body: good, product, channel, partnerId: partner }, liveBody, STARTER);
-      await db.insert(liveChecks).values({ submissionId: row.id, version: row.currentVersion, liveBody, checkedBy: "priya", createdAt: at(20 - i), ...r });
-      log.push({ submissionId: row.id, version: row.currentVersion, actor: "priya", type: "live_check", detail: r.result, createdAt: at(20 - i) });
     }
   }
 

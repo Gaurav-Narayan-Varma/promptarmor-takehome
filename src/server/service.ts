@@ -2,12 +2,11 @@ import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { EVALS } from "@/lib/evals";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
-import { compareLive } from "@/lib/live-check";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
 import { quoteFound, sourceOf } from "@/lib/sources";
 import { AiError, aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
-import { events, findings, lawReviews, laws, liveChecks, policies, policyVersions, submissions, user as users, versions } from "./schema";
+import { events, findings, lawReviews, laws, policies, policyVersions, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
   constructor(public status: 400 | 403 | 404 | 409 | 502, message: string) {
@@ -273,27 +272,6 @@ export async function assign(db: Db, user: User, s: Submission, assignee: string
 
 export const comment = (db: Db, user: User, s: Submission, text: string) => log(db, s, user.id, "comment", text);
 
-export async function checkLive(db: Db, user: User, s: Submission, liveBody: string) {
-  if (s.status !== "approved") throw new AppError(409, "Only approved copy can be checked against live copy.");
-  const v = await currentVersion(db, s);
-  const r = compareLive({ body: v.body, product: s.product, channel: s.channel, partnerId: s.partnerId }, liveBody, (await library(db)).policies);
-  await db.insert(liveChecks).values({ submissionId: s.id, version: v.number, liveBody, checkedBy: user.id, ...r });
-  await log(db, s, user.id, "live_check", r.result);
-  return r;
-}
-
-export async function revoke(db: Db, user: User, s: Submission, reason: string) {
-  await db.transaction(async (tx) => {
-    const [row] = await tx
-      .update(submissions)
-      .set({ status: "changes_requested" })
-      .where(and(eq(submissions.id, s.id), eq(submissions.status, "approved")))
-      .returning();
-    if (!row) throw stale();
-    await log(tx, row, user.id, "approval_revoked", reason);
-  });
-}
-
 // ---- Compliance library ----
 
 export type PolicyInput = Omit<Policy, "id" | "version">;
@@ -424,7 +402,7 @@ export async function list(db: Db, user: User) {
 export async function detail(db: Db, user: User, id: number) {
   const s = await load(db, id, user);
   const submitter = await db.query.user.findFirst({ columns: { name: true }, where: eq(users.id, s.submittedBy) });
-  const [vs, history, checks] = await Promise.all([
+  const [vs, history] = await Promise.all([
     db.select().from(versions).where(eq(versions.submissionId, id)).orderBy(versions.number),
     db
       .select({ ...getTableColumns(events), actorName: users.name })
@@ -432,7 +410,6 @@ export async function detail(db: Db, user: User, id: number) {
       .leftJoin(users, eq(users.id, events.actor))
       .where(eq(events.submissionId, id))
       .orderBy(events.id),
-    db.select().from(liveChecks).where(eq(liveChecks.submissionId, id)).orderBy(desc(liveChecks.id)),
   ]);
   const fs = await db
     .select()
@@ -445,7 +422,6 @@ export async function detail(db: Db, user: User, id: number) {
     submitterName: submitter?.name ?? s.submittedBy,
     versions: vs.map((v) => ({ ...v, aiStatus: effectiveAi(v), findings: fs.filter((f) => f.versionId === v.id) })),
     events: history,
-    liveChecks: checks,
     aiEnabled: aiEnabled(),
     /** For the reviewer to apply by hand when the AI hasn't. */
     judgement: judgement.map(({ id, title, requirement, citation }) => ({ id, title, requirement, citation })),
@@ -471,19 +447,6 @@ export async function auditLog(db: Db) {
     .innerJoin(submissions, eq(submissions.id, events.submissionId))
     .leftJoin(users, eq(users.id, events.actor))
     .orderBy(desc(events.id));
-}
-
-export async function monitoring(db: Db) {
-  const live = await db
-    .select()
-    .from(submissions)
-    .where(eq(submissions.status, "approved"))
-    .orderBy(desc(submissions.decidedAt));
-  const checks = await db.select().from(liveChecks).orderBy(desc(liveChecks.id));
-  return live.map((s) => ({
-    ...s,
-    lastCheck: checks.find((c) => c.submissionId === s.id && c.version === s.currentVersion) ?? null,
-  }));
 }
 
 const median = (xs: number[]) => {

@@ -18,7 +18,7 @@ A person makes every decision. Automation can flag copy or change its lane, but 
 
 ## Core features
 
-The brief didn't list features. These are the eight I chose:
+The brief didn't list features. These are the seven I chose:
 
 1. **Compliance library** of regulatory standards and company policies, owned and edited by the compliance team. Policies quote the official text of the law, which is fetched again every week. Everything below screens against it
 2. **Structured intake** with checks that run as you type
@@ -26,8 +26,7 @@ The brief didn't list features. These are the eight I chose:
 4. **Risk-based queue** with due dates, assignment, and fast lane batch approval
 5. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
 6. **Versions and resubmission** with diffs and remembered dismissals
-7. **Live copy monitoring** that compares what a partner is running with what was approved, and can revoke approval
-8. **Audit log and insights**: an append-only history, CSV export, and throughput metrics calculated from it
+7. **Audit log and insights**: an append-only history, CSV export, and throughput metrics calculated from it
 
 ## Try it
 
@@ -36,10 +35,9 @@ From the landing page, choose **Try the demo** and pick a demo account. Sign out
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
 2. Open the **Fast lane** tab and approve the clean items together.
 3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
-4. In **Live monitoring**, open *QuickCash loan offer page*, which changed after approval.
-5. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
-6. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 56 laws from their publishers. It takes about a minute.
-7. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
+4. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
+5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 56 laws from their publishers. It takes about a minute.
+6. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
 
 ## Run it
 
@@ -127,6 +125,6 @@ Decisions worth knowing about:
 - The Evals tab has 30 violations and 30 compliant ads. 19 violations quote real ads from official documents, 6 are real cases in our wording, and 5 are written from the rules. Some cases are allegations, not rulings, and each says which. The compliant ads are our own and need a compliance professional to confirm them.
 - With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. 21 of the 26 it doesn't catch break only policies that need judgement, so they depend on the AI, which hasn't been measured yet.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
-- Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.
+- Nothing checks what a partner publishes after approval, and an approval can't be withdrawn in the app yet.
 - Due dates use clock hours, not business hours.
 - There are no email or Slack notifications yet.

@@ -189,18 +189,6 @@ app.post(
   },
 );
 
-app.post("/submissions/:id/live-check", json(z.object({ body })), async (c) => {
-  const db = await getDb();
-  const s = await svc.load(db, idOf(c.req.param("id")), c.var.user);
-  return c.json(await svc.checkLive(db, c.var.user, s, c.req.valid("json").body));
-});
-
-app.post("/submissions/:id/revoke", json(z.object({ reason: z.string().trim().min(1, "Give a reason.").max(2000) })), async (c) => {
-  const db = await getDb();
-  await svc.revoke(db, c.var.user, await svc.load(db, idOf(c.req.param("id")), c.var.user), c.req.valid("json").reason);
-  return c.json({ ok: true });
-});
-
 app.get("/policies", async (c) => c.json(await svc.listPolicies(await getDb())));
 app.get("/policies/:id", async (c) => c.json(await svc.policyDetail(await getDb(), c.req.param("id"))));
 
@@ -233,7 +221,6 @@ app.post("/laws/sync", async (c) => {
 
 app.post("/evals/:id/ai", async (c) => c.json(await svc.evalAi(await getDb(), c.req.param("id"))));
 
-app.get("/monitoring", async (c) => c.json(await svc.monitoring(await getDb())));
 app.get("/insights", async (c) => c.json(await svc.insights(await getDb())));
 app.get("/audit", async (c) => c.json(await svc.auditLog(await getDb())));
 
