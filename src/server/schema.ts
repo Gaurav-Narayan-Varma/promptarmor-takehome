@@ -33,6 +33,8 @@ export const versions = pgTable("versions", {
   body: text("body").notNull(),
   aiStatus: text("ai_status").$type<AiStatus>().notNull(),
   aiStartedAt: ts("ai_started_at"),
+  /** What the AI check ran on. Null if it hasn't finished, or ran before this was recorded. */
+  aiModel: text("ai_model"),
   /** The library revision this was last screened against. */
   libraryRevision: integer("library_revision").notNull().default(0),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -250,6 +252,14 @@ export const memberChanges = pgTable("member_changes", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+/** Append-only: every choice of screening model. The latest one is in force. */
+export const aiSettings = pgTable("ai_settings", {
+  id: serial("id").primaryKey(),
+  model: text("model").notNull(),
+  actor: text("actor").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 /** When each person used ObsequioGPT, to limit it. The questions themselves aren't kept. */
 export const askLog = pgTable("ask_log", {
   id: serial("id").primaryKey(),
@@ -422,6 +432,7 @@ ALTER TABLE policies ADD COLUMN IF NOT EXISTS law_changed jsonb NOT NULL DEFAULT
 ALTER TABLE laws ADD COLUMN IF NOT EXISTS draft_status text;
 ALTER TABLE laws ADD COLUMN IF NOT EXISTS draft_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_started_at timestamptz;
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_model text;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS library_revision integer NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS policy_version integer;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS member_type text;
@@ -431,6 +442,9 @@ UPDATE users SET member_type = CASE WHEN partner_id IS NOT NULL THEN 'corporate_
   WHERE role = 'submitter' AND member_type IS NULL;
 UPDATE users SET owner = true WHERE id = 'priya' AND NOT EXISTS (SELECT 1 FROM users WHERE owner);
 CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner ON users (owner) WHERE owner;
+CREATE TABLE IF NOT EXISTS ai_settings (
+  id serial PRIMARY KEY, model text NOT NULL, actor text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS ask_log (
   id serial PRIMARY KEY, user_id text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -452,6 +466,8 @@ CREATE INDEX IF NOT EXISTS law_versions_law ON law_versions (law_id, id);
 CREATE OR REPLACE FUNCTION events_append_only() RETURNS trigger AS $$
 BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER events_no_change BEFORE UPDATE OR DELETE ON events
+  FOR EACH ROW EXECUTE FUNCTION events_append_only();
+CREATE OR REPLACE TRIGGER ai_settings_no_change BEFORE UPDATE OR DELETE ON ai_settings
   FOR EACH ROW EXECUTE FUNCTION events_append_only();
 CREATE OR REPLACE TRIGGER member_changes_no_change BEFORE UPDATE OR DELETE ON member_changes
   FOR EACH ROW EXECUTE FUNCTION events_append_only();

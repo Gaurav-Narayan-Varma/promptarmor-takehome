@@ -1,5 +1,5 @@
 "use client";
-import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -18,6 +18,8 @@ const REVIEWER: NavItem[] = [
   ["/evals", "Evals", FlaskConical],
   ["/team", "Team", Users],
 ];
+/** On a phone this is in the header, since the bottom bar is full. */
+const SETTINGS: NavItem = ["/settings", "Settings", Settings];
 /** Looking back at the work, rather than doing it. */
 const REPORTING: NavItem[] = [
   ["/insights", "Insights", ChartNoAxesColumn],
@@ -74,6 +76,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         </div>
         <nav aria-label="Main" className="hidden md:mt-5 md:block">
           {main.map(sideLink)}
+          {user.role === "reviewer" && sideLink(SETTINGS)}
           {reporting.length > 0 && (
             <div role="group" aria-labelledby="nav-reporting" className="mt-6">
               <p id="nav-reporting" className="mb-1 px-2 text-xs font-medium text-muted">Reporting</p>
@@ -87,6 +90,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-muted">{user.owner ? "Owner" : partnerName(user.partnerId ?? null) ?? roleLabel(user)}</p>
           </div>
+          {user.role === "reviewer" && <Link href="/settings" aria-label="Settings" className="rounded-md p-1.5 text-muted hover:bg-emphasis hover:text-ink md:hidden"><Settings className="size-4" aria-hidden /></Link>}
           <ThemeToggle />
           <button onClick={signOut} aria-label="Sign out" title="Sign out" className="cursor-pointer rounded-md p-1.5 text-muted hover:bg-emphasis hover:text-ink"><LogOut className="size-4" aria-hidden /></button>
         </div>

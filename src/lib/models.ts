@@ -1,4 +1,4 @@
-/** Models an eval can run on. Kept short, because each one spends the company's credits. All support structured outputs. */
+/** Models people can choose for screening, evals and ObsequioGPT. Kept short, because each one spends the company's credits. All support structured outputs. */
 export const MODELS = [
   { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
   { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },

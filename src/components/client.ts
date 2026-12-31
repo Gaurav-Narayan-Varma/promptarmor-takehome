@@ -8,6 +8,7 @@ import type * as evals from "@/server/evals";
 import type * as learn from "@/server/learn";
 import type * as suggest from "@/server/regulations/suggest";
 import type * as sync from "@/server/regulations/sync";
+import type * as config from "@/server/settings";
 import type * as svc from "@/server/service";
 import type * as members from "@/server/team";
 
@@ -19,6 +20,7 @@ export type Detail = Result<typeof svc.detail>;
 export type Finding = Detail["versions"][number]["findings"][number];
 export type Insights = Result<typeof svc.insights>;
 export type Answer = Result<typeof ai.ask>;
+export type Settings = Result<typeof config.settings>;
 export type Team = Result<typeof members.team>;
 export type Reviewers = Result<typeof members.reviewers>;
 export type PolicyList = Result<typeof svc.listPolicies>;

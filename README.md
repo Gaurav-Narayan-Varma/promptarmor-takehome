@@ -89,7 +89,7 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 | `SIGNUP_CODE` | The code people need to create an account, checked on the server. **Without it, nobody can sign up** |
 | `SITE_PASSWORD` | Optional. Puts the whole site behind one shared password (any username). Without it, the site is public. The weekly law check is exempt and relies on `CRON_SECRET` |
 | `OPENROUTER_API_KEY` | Turns on AI screening through [OpenRouter](https://openrouter.ai). Without it, submissions are labelled "Wording checks only", and reviewers get the judgement policies as a checklist. Every submission uses it, including ones from people who sign up, so give the key a spending limit |
-| `OPENROUTER_MODEL` | Optional. The model to use, `anthropic/claude-opus-5.6` by default. It must support structured outputs. Evals can pick another from `src/lib/models.ts` for a single run |
+| `OPENROUTER_MODEL` | Optional. The model to use, `anthropic/claude-opus-5.6` by default. It must support structured outputs. Reviewers can choose another for screening under **Settings**, anyone can for ObsequioGPT, and evals can pick one from `src/lib/models.ts` for a single run |
 
 ## How it's built
 
@@ -107,6 +107,7 @@ src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
+src/server/settings.ts Which model screens submissions, and who chose it
 src/server/ask.ts      ObsequioGPT: gathers what the person can see, asks, and turns citations into links
 src/server/learn.ts    Self-healing: finds what a review needed that the library was missing
 src/lib/search.ts      Keyword ranking (BM25) behind ObsequioGPT

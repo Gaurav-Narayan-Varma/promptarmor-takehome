@@ -7,6 +7,7 @@ import { WORDING } from "@/lib/wording";
 import { aiEnabled, aiModel, complete } from "./ai";
 import type { Db } from "./db";
 import { askLog, events, findings, laws, user as users, versions } from "./schema";
+import { models } from "./settings";
 import { AppError, list, listPolicies } from "./service";
 
 const HOUR = 3_600_000;
@@ -128,8 +129,10 @@ export function cite(answer: string, sources: Map<string, Source>) {
   return { answer: text.trim(), sources: used.map((r) => sources.get(r)!) };
 }
 
-export async function ask(db: Db, user: User, turns: Turn[]) {
+/** The model is the person's own choice, and only for this question. */
+export async function ask(db: Db, user: User, turns: Turn[], model = aiModel()) {
   if (!aiEnabled()) throw new AppError(409, "AI is off, so ObsequioGPT can’t answer right now.");
+  if (!models().includes(model)) throw new AppError(400, "Choose a model from the list.");
   const mine = eq(askLog.userId, user.id);
   await db.delete(askLog).where(and(mine, lt(askLog.createdAt, new Date(Date.now() - 24 * HOUR))));
   const [{ recent }] = await db.select({ recent: count() }).from(askLog).where(and(mine, gt(askLog.createdAt, new Date(Date.now() - HOUR))));
@@ -140,7 +143,7 @@ export async function ask(db: Db, user: User, turns: Turn[]) {
   // A follow-up like "what about that one?" only makes sense with what came before it.
   const { material, sources } = await gather(db, user, [question, ...turns.slice(0, -1).slice(-2).map((t) => t.text.slice(0, 600))].join(" "));
   try {
-    const out = await complete(aiModel(), z.toJSONSchema(shape), [
+    const out = await complete(model, z.toJSONSchema(shape), [
       { role: "system", content: SYSTEM },
       // Citation numbers belong to one answer, so old ones would only mislead.
       { role: "user", content: JSON.stringify({ material, conversation: turns.slice(0, -1).map((t) => ({ from: t.role, text: t.text.replace(/\[\d+\]/g, "") })), question }) },
@@ -150,6 +153,6 @@ export async function ask(db: Db, user: User, turns: Turn[]) {
     return cite(answer, sources);
   } catch (e) {
     console.error("ObsequioGPT failed", e);
-    throw new AppError(502, "AI couldn’t answer that. Try again in a moment.");
+    throw new AppError(502, "AI couldn’t answer that. Try again, or pick another model.");
   }
 }

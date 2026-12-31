@@ -2,11 +2,12 @@
 import { ArrowUp, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { api, useUser, type Answer } from "@/components/client";
+import { api, useApi, useUser, type Answer } from "@/components/client";
 import { Mark } from "@/components/logo";
 import { ErrorNote } from "@/components/ui";
+import { modelName } from "@/lib/models";
 
-type Turn = { role: "user"; text: string } | { role: "assistant"; text: string; sources: Answer["sources"] };
+type Turn = { role: "user"; text: string } | { role: "assistant"; text: string; sources: Answer["sources"]; model?: string };
 /** Keeps the chat while someone opens a source and comes back. It isn't stored anywhere, so a reload clears it. */
 const chats = new Map<string, Turn[]>();
 
@@ -20,6 +21,10 @@ export default function Ask() {
   const [turns, setTurns] = useState<Turn[]>(() => chats.get(user.id) ?? []);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const { data: offered } = useApi<{ models: string[] }>("/ask/models", { revalidateOnFocus: false });
+  const [picked, setPicked] = useState(() => (typeof window === "undefined" ? null : localStorage.getItem(`gpt-model:${user.id}`)));
+  // A model that was picked before may have been taken off the list since.
+  const model = offered && (picked && offered.models.includes(picked) ? picked : offered.models[0]);
   const [error, setError] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -35,8 +40,8 @@ export default function Ask() {
     setText("");
     setTurns(next);
     try {
-      const r = await api<Answer>("/ask", { turns: next.slice(-9).map(({ role, text }) => ({ role, text })) });
-      save([...next, { role: "assistant", text: r.answer, sources: r.sources }]);
+      const r = await api<Answer>("/ask", { turns: next.slice(-9).map(({ role, text }) => ({ role, text })), model });
+      save([...next, { role: "assistant", text: r.answer, sources: r.sources, model }]);
     } catch (e) {
       // Puts the question back, so it can be sent again.
       setTurns(turns);
@@ -71,9 +76,15 @@ export default function Ask() {
       <div ref={end} className="scroll-mb-48" />
       <form className={empty ? "order-2 md:order-none" : "sticky bottom-18 mt-4 bg-linear-to-t from-panel from-80% to-transparent pt-8 pb-2 md:bottom-0"} onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <div className="mb-2"><ErrorNote>{error}</ErrorNote></div>
-        <div className="flex items-end gap-2 rounded-[32px] border border-transparent bg-canvas py-2 pr-2 pl-6 shadow-lg in-data-[theme=light]:border-line focus-within:border-muted!">
-          <textarea ref={box} rows={1} className="field-sizing-content max-h-48 min-h-12 flex-1 resize-none bg-transparent py-3 text-base leading-6 outline-none! placeholder:text-muted" aria-label="Your question" placeholder="Ask ObsequioGPT" maxLength={2000} value={text}
+        <div className="flex flex-wrap items-center justify-end gap-x-2 rounded-[32px] border border-transparent bg-canvas py-2 pr-2 pl-6 shadow-lg in-data-[theme=light]:border-line focus-within:border-muted!">
+          <textarea ref={box} rows={1} className="field-sizing-content max-h-48 min-h-12 min-w-0 basis-full resize-none sm:flex-1 sm:basis-0 bg-transparent py-3 text-base leading-6 outline-none! placeholder:text-muted" aria-label="Your question" placeholder="Ask ObsequioGPT" maxLength={2000} value={text}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
+          {offered && (
+            <select aria-label="Model" value={model} disabled={busy} className="field-sizing-content h-10 cursor-pointer rounded-full bg-transparent pl-3 text-sm text-muted hover:bg-emphasis hover:text-ink"
+              onChange={(e) => { setPicked(e.target.value); localStorage.setItem(`gpt-model:${user.id}`, e.target.value); }}>
+              {offered.models.map((id) => <option key={id} value={id} className="bg-canvas text-ink">{modelName(id)}</option>)}
+            </select>
+          )}
           <button className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full bg-brand text-on-brand hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted" aria-label="Send" disabled={busy || !text.trim()}><ArrowUp className="size-5" aria-hidden /></button>
         </div>
         {!empty && fine}
@@ -113,6 +124,7 @@ function Reply({ turn }: { turn: Extract<Turn, { role: "assistant" }> }) {
           {turn.sources.map((s, i) => <li key={s.href}><Link href={s.href} className="block rounded-full border border-line bg-canvas px-3 py-1.5 leading-5 hover:border-line-strong"><span className="text-muted">{i + 1}. {KIND[s.kind]}</span> {s.title}</Link></li>)}
         </ol>
       )}
+      {turn.model && <p className="text-xs text-muted">Answered by {modelName(turn.model)}</p>}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { sourceOf } from "@/lib/sources";
 const key = () => process.env.OPENROUTER_API_KEY?.trim();
 export const aiEnabled = () => !!key();
 
-/** What submissions are screened with. Any OpenRouter model that supports structured outputs works here. */
+/** The default for everything. Reviewers can choose another for screening, and anyone can for ObsequioGPT. Any OpenRouter model that supports structured outputs works here. */
 export const aiModel = () => process.env.OPENROUTER_MODEL?.trim() || "anthropic/claude-opus-5.6";
 
 const outputFor = (ids: string[]) =>

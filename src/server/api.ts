@@ -17,6 +17,7 @@ import { MAX_IMAGE, addPoster, openPoster } from "./posters";
 import * as suggest from "./regulations/suggest";
 import * as sync from "./regulations/sync";
 import * as svc from "./service";
+import * as settings from "./settings";
 import { reviewers, setMember, team } from "./team";
 
 type Env = { Variables: { user: User } };
@@ -131,8 +132,9 @@ const learnFrom = async (...ids: number[]) => {
 };
 
 const turn = z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1, "Ask a question.").max(12_000) });
-app.post("/ask", json(z.object({ turns: z.array(turn).min(1).max(12) }).refine(({ turns }) => turns.at(-1)!.role === "user" && turns.at(-1)!.text.length <= 2000, "Keep the question under 2,000 characters.")), async (c) =>
-  c.json(await ask(await getDb(), c.var.user, c.req.valid("json").turns)));
+app.get("/ask/models", (c) => c.json({ models: settings.models() }));
+app.post("/ask", json(z.object({ turns: z.array(turn).min(1).max(12), model: z.string().max(100).optional() }).refine(({ turns }) => turns.at(-1)!.role === "user" && turns.at(-1)!.text.length <= 2000, "Keep the question under 2,000 characters.")), async (c) =>
+  c.json(await ask(await getDb(), c.var.user, c.req.valid("json").turns, c.req.valid("json").model)));
 
 app.get("/team", async (c) => c.json(await team(await getDb(), c.var.user)));
 app.get("/policies/active", async (c) => c.json(await svc.activePolicies(await getDb())));
@@ -210,6 +212,12 @@ app.post("/submissions/:id/lesson", async (c) => {
   await lessons.retryLesson(db, id);
   after(() => lessons.learn(db, id));
   return c.json({ ok: true }, 202);
+});
+
+app.get("/settings", async (c) => c.json(await settings.settings(await getDb())));
+app.post("/settings", json(z.object({ model: z.string().max(100) })), async (c) => {
+  await settings.setScreeningModel(await getDb(), c.var.user, c.req.valid("json").model);
+  return c.json({ ok: true });
 });
 
 app.get("/reviewers", async (c) => c.json(await reviewers(await getDb())));
@@ -323,7 +331,7 @@ app.post("/suggestions/:id/dismiss", json(z.object({ note: text("why you’re di
   return c.json({ ok: true });
 });
 
-app.get("/evals/runs", async (c) => c.json({ aiEnabled: aiEnabled(), models: evals.evalModels(), runs: await evals.listRuns(await getDb()) }));
+app.get("/evals/runs", async (c) => c.json({ aiEnabled: aiEnabled(), models: await evals.evalModels(await getDb()), runs: await evals.listRuns(await getDb()) }));
 app.get("/evals/runs/:id", async (c) => c.json(await evals.runDetail(await getDb(), idOf(c.req.param("id")))));
 app.post("/evals/runs", json(z.object({ dataset: z.enum(DATASETS.map((d) => d.id), "Choose a dataset."), model: z.string().max(100).nullable() })), async (c) => {
   const db = await getDb();

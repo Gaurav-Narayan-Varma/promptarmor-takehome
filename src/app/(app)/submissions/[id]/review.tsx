@@ -7,6 +7,7 @@ import { PosterDrop, PosterPanel } from "@/components/poster";
 import { Preflight } from "@/components/preflight";
 import { Breadcrumb, Due, ErrorNote, Loading, PriorityChip, SeverityChip, StatusChip, dateTime } from "@/components/ui";
 import { LABELS, partnerName } from "@/lib/domain";
+import { modelName } from "@/lib/models";
 import { approvalBlocker } from "@/lib/risk";
 
 const EVENT: Record<string, string> = {
@@ -100,7 +101,7 @@ export function Review({ id }: { id: string }) {
           <section className="panel">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
               <h2 className="text-sm font-semibold">Findings <span className="font-normal text-muted tabular-nums">{version.findings.length}</span></h2>
-              <AiNote status={version.aiStatus} retry={canJudge && s.aiEnabled ? () => act(`/submissions/${s.id}/ai`, {}) : undefined} />
+              <AiNote status={version.aiStatus} model={reviewer ? version.aiModel : null} retry={canJudge && s.aiEnabled ? () => act(`/submissions/${s.id}/ai`, {}) : undefined} />
             </div>
             {!version.findings.length && <p className="p-4 text-sm text-muted">Automated checks found nothing.{canJudge && " Read the copy before deciding."}</p>}
             <ul className="divide-y divide-line">
@@ -152,8 +153,8 @@ function Remove({ busy, remove }: { busy: boolean; remove: () => Promise<boolean
   );
 }
 
-function AiNote({ status, retry }: { status: string; retry?: () => void }) {
-  const text = { pending: "AI screening…", done: "Library checks and AI", failed: "AI failed, wording checks only", skipped: "Wording checks only" }[status];
+function AiNote({ status, model, retry }: { status: string; model: string | null; retry?: () => void }) {
+  const text = { pending: "AI screening…", done: `Library checks and ${model ? modelName(model) : "AI"}`, failed: "AI failed, wording checks only", skipped: "Wording checks only" }[status];
   return (
     <span className="text-xs text-muted">{text}{(status === "failed" || status === "skipped") && retry && <button className="ml-2 cursor-pointer text-brand underline" onClick={retry}>Run AI</button>}</span>
   );

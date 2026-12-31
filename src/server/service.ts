@@ -7,6 +7,7 @@ import { RETIRED } from "@/lib/starter";
 import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
 import { events, findings, lawReviews, laws, policies, policyVersions, posters, submissions, user as users, versions } from "./schema";
+import { screeningModel } from "./settings";
 
 export class AppError extends Error {
   constructor(public status: 400 | 403 | 404 | 409 | 429 | 502, message: string) {
@@ -196,10 +197,12 @@ export async function runAi(db: Db, versionId: number) {
   const input = { body: v.body, product: s.product, channel: s.channel, partnerId: s.partnerId };
   let raw: RawFinding[] = [];
   let aiStatus: AiStatus = "done";
+  let model: string | null = null;
   try {
+    model = await screeningModel(db);
     const lib = await library(db);
     const scoped = lib.policies.filter((p) => inScope(p, input));
-    raw = await aiScan(input, scoped, scan(input, scoped));
+    raw = await aiScan(input, scoped, scan(input, scoped), model);
   } catch (e) {
     console.error("AI screening failed", e);
     aiStatus = "failed";
@@ -215,11 +218,11 @@ export async function runAi(db: Db, versionId: number) {
     if (now.libraryRevision !== v.libraryRevision) return;
     // If a reviewer already decided, or a newer version exists, don't change what they decided on.
     if (cur.status !== "in_review" || cur.currentVersion !== v.number) {
-      await tx.update(versions).set({ aiStatus }).where(eq(versions.id, v.id));
+      await tx.update(versions).set({ aiStatus, aiModel: aiStatus === "done" ? model : null }).where(eq(versions.id, v.id));
       return;
     }
     if (aiStatus === "done") await syncFindings(tx, v.id, "ai", raw);
-    await tx.update(versions).set({ aiStatus }).where(eq(versions.id, v.id));
+    await tx.update(versions).set({ aiStatus, aiModel: aiStatus === "done" ? model : null }).where(eq(versions.id, v.id));
     await reassess(tx, s.id);
   });
 }

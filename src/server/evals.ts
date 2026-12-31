@@ -1,11 +1,11 @@
 import { and, desc, eq, getTableColumns, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { User } from "@/lib/domain";
 import { DATASETS, EVALS, judge, type EvalCase, type Hit } from "@/lib/evals";
-import { MODELS } from "@/lib/models";
 import { inScope, scan, type Policy, type RawFinding } from "@/lib/rules";
-import { AiError, aiEnabled, aiModel, aiScan } from "./ai";
+import { AiError, aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
 import { evalResults, evalRuns, user as users } from "./schema";
+import { models, screeningModel } from "./settings";
 import { AppError, library } from "./service";
 
 /** The host ends a request's background work after 300 seconds (maxDuration), so an older run can't still be going. */
@@ -21,7 +21,7 @@ const isTaken = (e: unknown): boolean =>
   e instanceof Error && ((e as { code?: string }).code === "23505" || isTaken(e.cause));
 
 /** The model submissions use comes first, listed or not. */
-export const evalModels = () => [...new Set([aiModel(), ...MODELS.map((m) => m.id)])];
+export const evalModels = async (db: Db) => [...new Set([await screeningModel(db), ...models()])];
 
 const count = (where: ReturnType<typeof sql>) => sql<number>`(count(*) filter (where ${where}))::int`;
 
@@ -75,7 +75,7 @@ export async function startRun(db: Db, user: User, datasetId: string, model: str
   const dataset = DATASETS.find((d) => d.id === datasetId);
   if (!dataset) throw new AppError(404, "Dataset not found.");
   if (model && !aiEnabled()) throw new AppError(409, "AI screening is off.");
-  if (model && !evalModels().includes(model)) throw new AppError(400, "Choose a model from the list.");
+  if (model && !models().includes(model)) throw new AppError(400, "Choose a model from the list.");
   const { policies, revision } = await library(db);
   const now = new Date();
   const values = { dataset: dataset.id, caseIds: dataset.cases.map((c) => c.id), libraryRevision: revision, startedBy: user.id, startedAt: now, activeSince: now };
