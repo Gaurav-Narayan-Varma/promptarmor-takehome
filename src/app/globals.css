@@ -24,8 +24,6 @@
   --color-brand-soft: #232323;
   --color-on-brand: #111111;
   --color-accent: #34d399;
-  --color-night: #0b1f1a;
-  --color-announce: #065f46;
   --color-ok: #86efac;
   --color-ok-soft: #12301d;
   --color-high: #fca5a5;
@@ -152,12 +150,8 @@ select {
   html { scroll-behavior: smooth; }
   .marquee-track { animation: marquee 40s linear infinite; }
   .marquee:hover .marquee-track, .marquee[data-paused="true"] .marquee-track { animation-play-state: paused; }
-  @supports (animation-timeline: view()) {
-    .reveal { animation: settle linear backwards; animation-timeline: view(); animation-range: entry 0% entry 45%; }
-  }
 }
 @keyframes marquee { to { transform: translateX(-100%); } }
-@keyframes settle { from { opacity: 0; transform: translateY(14px); } }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }

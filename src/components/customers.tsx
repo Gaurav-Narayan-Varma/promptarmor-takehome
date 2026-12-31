@@ -1,8 +1,8 @@
 "use client";
-import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
-import { useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
+import { useState } from "react";
 
-/** Invented companies. The stories below and the site footer say so; keep that for as long as it is true. */
+/** Invented companies. A line under the landing page's features says so; keep it for as long as that's true. */
 const CUSTOMERS: [string, string][] = [
   ["ClearPath Financial", "M3 19 12 4l9 15h-5l-4-7-4 7Z"],
   ["Northgate Bank", "M4 20V10l8-6 8 6v10h-5v-7H9v7Z"],
@@ -31,46 +31,6 @@ export function LogoCarousel() {
             ))}
           </ul>
         ))}
-      </div>
-    </section>
-  );
-}
-
-const STORIES = [
-  ["The simple ads stopped sitting behind the hard ones. We clear the low priority copy first thing, then spend the day on copy that needs a person.", "Compliance lead", "ClearPath Financial"],
-  ["Writers see the problem while they’re still writing. By the time a draft reaches us, the obvious claims are already gone.", "Head of marketing review", "Northgate Bank"],
-  ["When a partner sends a new version, we read only the lines that changed. Nobody starts the review over.", "Affiliate manager", "Harborline Lending"],
-  ["When someone asks who approved an ad and why, we open the record instead of searching three inboxes.", "Risk officer", "Alder Credit Union"],
-];
-
-export function Stories() {
-  const track = useRef<HTMLUListElement>(null);
-  const move = (by: number) => {
-    const el = track.current;
-    if (el) el.scrollBy({ left: by * (el.firstElementChild as HTMLElement).offsetWidth });
-  };
-  return (
-    <section id="customers" className="scroll-mt-16 overflow-hidden bg-night py-24 text-white">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h2 className="max-w-xl font-display text-4xl text-balance sm:text-5xl">What a clear queue sounds like</h2>
-            <p className="mt-4 text-white/70">Example stories from sample customers, written for this demo.</p>
-          </div>
-          <div className="flex gap-2">
-            {([["Previous story", -1, ArrowLeft], ["Next story", 1, ArrowRight]] as const).map(([label, by, Icon]) => (
-              <button key={label} aria-label={label} onClick={() => move(by)} className="grid size-11 cursor-pointer place-items-center rounded-full border border-white/25 hover:bg-white/10 focus-visible:outline-white"><Icon className="size-5" aria-hidden /></button>
-            ))}
-          </div>
-        </div>
-        <ul ref={track} tabIndex={0} aria-label="Example stories" className="mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 motion-safe:scroll-smooth focus-visible:outline-white">
-          {STORIES.map(([quote, role, company]) => (
-            <li key={company} className="flex w-[85%] shrink-0 snap-start flex-col justify-between gap-12 rounded-3xl border border-white/10 bg-white/5 p-7 sm:w-[30rem] sm:p-9">
-              <p className="text-xl leading-8 text-pretty">{quote}</p>
-              <p><span className="block font-medium">{company}</span><span className="text-sm text-white/70">{role}, sample customer</span></p>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );

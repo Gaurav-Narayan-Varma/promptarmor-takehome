@@ -18,36 +18,17 @@ export function SiteHeader() {
   );
 }
 
-const COLUMNS: [string, [string, string][]][] = [
-  ["Product", [["Compliance library", "/#library"], ["Pre-screening", "/#pre-screening"], ["Review queue", "/#queue"], ["Audit log", "/#audit"]]],
-  ["Teams", [["Compliance", "/#teams"], ["Marketing", "/#checker"], ["Affiliate partners", "/#control"], ["Customers", "/#customers"]]],
-  ["Resources", [["Docs", "/docs"], ["Try the checker", "/#checker"], ["How it works", "/#how"], ["Security", "/#control"], ["Sign in", "/login"]]],
-  ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"]]],
-];
-
+/** For the legal pages. The landing page ends with its feature grid instead. */
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-panel">
-      <div className="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-4 lg:grid-cols-[1.7fr_repeat(4,1fr)]">
-          <div className="col-span-2 sm:col-span-4 lg:col-span-1">
-            <Logo href="/" />
-            <p className="mt-3 max-w-64 text-sm leading-6 text-muted">Marketing compliance for consumer lending, from first draft to live page.</p>
-          </div>
-          {COLUMNS.map(([title, links]) => (
-            <nav key={title} aria-label={title}>
-              <h2 className="text-sm font-medium">{title}</h2>
-              <ul className="mt-3 space-y-2.5 text-sm text-muted">
-                {links.map(([label, href]) => <li key={label}><Link href={href} className="hover:text-ink">{label}</Link></li>)}
-              </ul>
-            </nav>
-          ))}
-        </div>
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-line pt-6 text-sm text-muted">
-          <p>© 2026 Obsequio</p>
-          <Status />
-        </div>
-        <p className="mt-4 max-w-3xl text-xs leading-5 text-muted">Screening results help reviewers and are not legal advice. This site is a product demo. ClearPath Financial and the other customers shown are fictional, and their stories are examples.</p>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-6 text-sm text-muted sm:px-6">
+        <p>© 2026 Obsequio</p>
+        <nav aria-label="Legal" className="flex gap-5">
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
+        </nav>
+        <Status />
       </div>
     </footer>
   );
