@@ -6,7 +6,7 @@ import { api, useRuns } from "@/components/client";
 import { ReviewerOnly } from "@/components/shell";
 import { ErrorNote, Loading, PageHead } from "@/components/ui";
 import { DATASETS } from "@/lib/evals";
-import { MODELS, modelName, roughCost } from "@/lib/models";
+import { modelName } from "@/lib/models";
 
 export function NewRun(props: { initial: string; initialModel: string }) {
   return <ReviewerOnly><Form {...props} /></ReviewerOnly>;
@@ -79,13 +79,9 @@ function Form({ initial, initialModel }: { initial: string; initialModel: string
         <div className="mb-6">
           <label htmlFor="model" className="mb-2 block text-sm font-medium">AI model</label>
           <select id="model" className="field" value={model} onChange={(e) => setPicked(e.target.value)} aria-describedby="model-note">
-            {data.models.map((id, i) => {
-              const about = MODELS.find((m) => m.id === id)?.about;
-              const cost = roughCost(id, size);
-              return <option key={id} value={id}>{[modelName(id) + (i ? "" : " (used for submissions)"), about, cost].filter(Boolean).join(" · ")}</option>;
-            })}
+            {data.models.map((id) => <option key={id} value={id}>{modelName(id)}</option>)}
           </select>
-          <p id="model-note" className="mt-1.5 text-sm text-muted">Costs are rough estimates for this dataset. This only changes the eval, not how submissions are screened.</p>
+          <p id="model-note" className="mt-1.5 text-sm text-muted">This only changes the eval, not how submissions are screened.</p>
         </div>
       )}
       <ErrorNote>{error}</ErrorNote>
