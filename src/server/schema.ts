@@ -250,7 +250,7 @@ export const memberChanges = pgTable("member_changes", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
-/** When each person used Ask AI, to limit it. The questions themselves aren't kept. */
+/** When each person used ObsequioGPT, to limit it. The questions themselves aren't kept. */
 export const askLog = pgTable("ask_log", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull(),

@@ -12,9 +12,9 @@ import { UserProvider, useApi, useRuns, useUser } from "./client";
 
 type NavItem = [string, string, LucideIcon];
 const REVIEWER: NavItem[] = [
+  ["/ask", "ObsequioGPT", Sparkles],
   ["/submissions", "Queue", Inbox],
   ["/library", "Library", BookOpenText],
-  ["/ask", "Ask AI", Sparkles],
   ["/evals", "Evals", FlaskConical],
   ["/team", "Team", Users],
 ];
@@ -24,10 +24,10 @@ const REPORTING: NavItem[] = [
   ["/audit", "Audit log", ScrollText],
 ];
 const SUBMITTER: NavItem[] = [
+  ["/ask", "ObsequioGPT", Sparkles],
   ["/submissions", "My submissions", Inbox],
   ["/submit", "New submission", FilePlus2],
   ["/library", "Policies and laws", BookOpenText],
-  ["/ask", "Ask AI", Sparkles],
   ["/team", "Team", Users],
 ];
 
@@ -99,7 +99,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-canvas md:hidden">
         {[...main, ...reporting].map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={current(href)} className="flex flex-1 flex-col items-center gap-1 py-2.5 text-xs text-muted aria-[current=page]:font-medium aria-[current=page]:text-ink">
-            <span className="relative"><Icon className="size-5" aria-hidden />{href === "/evals" && run && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent"><span className="sr-only">A run is going.</span></span>}{href === "/library" && waiting > 0 && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent"><span className="sr-only">Policy suggestions are waiting.</span></span>}</span>{label}
+            <span className="relative"><Icon className="size-5" aria-hidden />{href === "/evals" && run && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent"><span className="sr-only">A run is going.</span></span>}{href === "/library" && waiting > 0 && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent"><span className="sr-only">Policy suggestions are waiting.</span></span>}</span>{label === "ObsequioGPT" ? <><span aria-hidden>GPT</span><span className="sr-only">{label}</span></> : label}
           </Link>
         ))}
       </nav>

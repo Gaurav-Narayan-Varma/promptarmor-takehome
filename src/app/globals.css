@@ -121,6 +121,18 @@ select {
   letter-spacing: -0.035em;
 }
 
+/* The light behind an empty chat. */
+.chat-glow {
+  background:
+    radial-gradient(48% 42% at 52% 62%, #c7d7fe, transparent 100%),
+    radial-gradient(36% 34% at 74% 36%, #e0e9ff, transparent 100%);
+}
+:root[data-theme="dark"] .chat-glow {
+  background:
+    radial-gradient(48% 42% at 52% 62%, #1a2c6b, transparent 100%),
+    radial-gradient(36% 34% at 74% 36%, #121c42, transparent 100%);
+}
+
 /* Landing page */
 .aurora {
   background:

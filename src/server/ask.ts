@@ -17,7 +17,7 @@ const TICKET_LINES = 200;
 export interface Turn { role: "user" | "assistant"; text: string }
 export interface Source { kind: "policy" | "law" | "submission"; title: string; href: string }
 
-const SYSTEM = `You are Ask AI inside Obsequio, where ClearPath Financial reviews marketing for personal loans, credit cards and mortgage prequalification. You answer questions about the company's compliance policies, the federal laws behind them, and submissions ("tickets") of marketing copy.
+const SYSTEM = `You are ObsequioGPT inside Obsequio, where ClearPath Financial reviews marketing for personal loans, credit cards and mortgage prequalification. You answer questions about the company's compliance policies, the federal laws behind them, and submissions ("tickets") of marketing copy.
 
 The user message is JSON. "material" is everything this person is allowed to see that may help. It was chosen for this question, so it isn't always complete.
 
@@ -129,7 +129,7 @@ export function cite(answer: string, sources: Map<string, Source>) {
 }
 
 export async function ask(db: Db, user: User, turns: Turn[]) {
-  if (!aiEnabled()) throw new AppError(409, "AI is off, so Ask AI can’t answer right now.");
+  if (!aiEnabled()) throw new AppError(409, "AI is off, so ObsequioGPT can’t answer right now.");
   const mine = eq(askLog.userId, user.id);
   await db.delete(askLog).where(and(mine, lt(askLog.createdAt, new Date(Date.now() - 24 * HOUR))));
   const [{ recent }] = await db.select({ recent: count() }).from(askLog).where(and(mine, gt(askLog.createdAt, new Date(Date.now() - HOUR))));
@@ -149,7 +149,7 @@ export async function ask(db: Db, user: User, turns: Turn[]) {
     if (!answer.trim()) throw new Error("Empty answer");
     return cite(answer, sources);
   } catch (e) {
-    console.error("Ask AI failed", e);
+    console.error("ObsequioGPT failed", e);
     throw new AppError(502, "AI couldn’t answer that. Try again in a moment.");
   }
 }

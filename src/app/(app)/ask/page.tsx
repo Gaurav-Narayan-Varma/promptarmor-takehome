@@ -1,9 +1,10 @@
 "use client";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { api, useUser, type Answer } from "@/components/client";
-import { ErrorNote, PageHead } from "@/components/ui";
+import { Mark } from "@/components/logo";
+import { ErrorNote } from "@/components/ui";
 
 type Turn = { role: "user"; text: string } | { role: "assistant"; text: string; sources: Answer["sources"] };
 /** Keeps the chat while someone opens a source and comes back. It isn't stored anywhere, so a reload clears it. */
@@ -45,33 +46,46 @@ export default function Ask() {
     setBusy(false);
     box.current?.focus();
   }
-  const sees = user.role === "reviewer" ? "every submission" : user.type === "corporate_affiliate" ? "your company’s submissions" : "your own submissions";
+  const sees = user.role === "reviewer" ? "any submission" : user.type === "corporate_affiliate" ? "your company’s submissions" : "your own submissions";
+  const empty = !turns.length;
+  const fine = <p className="mt-3 text-center text-xs text-muted">ObsequioGPT is AI and can be wrong, so check the sources. Only a reviewer can approve copy.</p>;
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-3xl flex-col md:min-h-[calc(100dvh-3rem)]">
-      <PageHead title="Ask AI" sub={`Answers come from the policies, the laws and ${sees}, with links to check them.`}>
-        {turns.length > 0 && <button className="btn" disabled={busy} onClick={() => { save([]); setError(""); box.current?.focus(); }}>New chat</button>}
-      </PageHead>
-      <div className="flex-1 space-y-6" role="log" aria-label="Chat">
-        {!turns.length && (
-          <ul className="space-y-2">
-            {IDEAS[user.role].map((q) => <li key={q}><button className="panel w-full cursor-pointer px-4 py-3 text-left text-sm hover:border-line-strong" disabled={busy} onClick={() => send(q)}>{q}</button></li>)}
-          </ul>
-        )}
-        {turns.map((t, i) => t.role === "user"
-          ? <p key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl bg-emphasis px-4 py-2.5 text-sm break-words whitespace-pre-wrap"><span className="sr-only">You: </span>{t.text}</p>
-          : <Reply key={i} turn={t} />)}
-        {busy && <p className="text-sm text-muted motion-safe:animate-pulse">Looking through the policies, laws and submissions…</p>}
+    <div className="mx-auto flex min-h-[calc(100dvh-11.5rem)] max-w-3xl flex-col md:min-h-[calc(100dvh-3rem)]">
+      <div aria-hidden className={`chat-glow pointer-events-none fixed inset-0 -z-10 transition-opacity duration-700 md:left-56 ${empty ? "" : "opacity-0"}`} />
+      <div className="flex h-9 items-center justify-between">
+        <h1 className="text-lg font-medium">ObsequioGPT</h1>
+        {!empty && <button className="flex cursor-pointer items-center gap-2 rounded-full bg-subtle px-4 py-2 text-sm hover:bg-emphasis disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => { save([]); setError(""); box.current?.focus(); }}><SquarePen className="size-4" aria-hidden />New chat</button>}
       </div>
-      <div ref={end} className="scroll-mb-40" />
-      <form className="sticky bottom-16 mt-6 bg-panel pt-2 pb-2 md:bottom-0" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-        <div className="mb-2"><ErrorNote>{error}</ErrorNote></div>
-        <div className="flex items-end gap-2">
-          <textarea ref={box} rows={2} className="field max-h-48 min-h-11 flex-1 resize-none leading-6" aria-label="Your question" placeholder="Ask about a policy, a law or a submission" maxLength={2000} value={text}
-            onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
-          <button className="btn btn-primary size-11 px-0!" aria-label="Send" disabled={busy || !text.trim()}><ArrowUp className="size-5" aria-hidden /></button>
+      {empty && (
+        <div className="flex flex-1 flex-col items-center justify-center pb-8 text-center md:justify-end">
+          <p className="text-4xl font-light tracking-tight text-balance">Hello, {user.name.split(" ")[0]}</p>
+          <p className="mt-3 text-sm text-pretty text-muted">Ask about the policies, the laws or {sees}.</p>
         </div>
-        <p className="mt-2 text-xs text-muted">AI can be wrong, so check the sources. Only a reviewer can approve copy.</p>
+      )}
+      <div className={empty ? "sr-only" : "flex-1 space-y-8 pt-8"} role="log" aria-label="Chat">
+        {turns.map((t, i) => t.role === "user"
+          ? <p key={i} className="ml-auto w-fit max-w-[85%] rounded-3xl rounded-tr-md bg-emphasis px-5 py-3 text-[15px] leading-6 break-words whitespace-pre-wrap"><span className="sr-only">You: </span>{t.text}</p>
+          : <Reply key={i} turn={t} />)}
+        {busy && <div className="flex items-center gap-4"><Mark className="size-6 motion-safe:animate-spin" /><p className="text-[15px] text-muted motion-safe:animate-pulse">Looking through the policies, laws and submissions…</p></div>}
+      </div>
+      <div ref={end} className="scroll-mb-48" />
+      <form className={empty ? "order-2 md:order-none" : "sticky bottom-18 mt-4 bg-linear-to-t from-panel from-80% to-transparent pt-8 pb-2 md:bottom-0"} onSubmit={(e) => { e.preventDefault(); void send(text); }}>
+        <div className="mb-2"><ErrorNote>{error}</ErrorNote></div>
+        <div className="flex items-end gap-2 rounded-[32px] border border-transparent bg-canvas py-2 pr-2 pl-6 shadow-lg in-data-[theme=light]:border-line focus-within:border-muted!">
+          <textarea ref={box} rows={1} className="field-sizing-content max-h-48 min-h-12 flex-1 resize-none bg-transparent py-3 text-base leading-6 outline-none! placeholder:text-muted" aria-label="Your question" placeholder="Ask ObsequioGPT" maxLength={2000} value={text}
+            onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
+          <button className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full bg-brand text-on-brand hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted" aria-label="Send" disabled={busy || !text.trim()}><ArrowUp className="size-5" aria-hidden /></button>
+        </div>
+        {!empty && fine}
       </form>
+      {empty && (
+        <>
+          <ul className="order-1 mb-4 flex flex-wrap content-start justify-center gap-2 md:order-none md:mt-4 md:mb-0 md:flex-1">
+            {IDEAS[user.role].map((q) => <li key={q}><button className="cursor-pointer rounded-full bg-canvas px-4 py-2.5 text-left text-sm hover:bg-emphasis in-data-[theme=light]:border in-data-[theme=light]:border-line" disabled={busy} onClick={() => send(q)}>{q}</button></li>)}
+          </ul>
+          <div className="order-3">{fine}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -87,16 +101,19 @@ function Reply({ turn }: { turn: Extract<Turn, { role: "assistant" }> }) {
     else groups.push({ list, items: [list ? b.slice(2) : b] });
   }
   return (
-    <div className="space-y-3 text-[15px] leading-7 break-words">
-      <span className="sr-only">Ask AI: </span>
+    <div className="flex gap-4">
+      <Mark className="mt-0.5 size-6" />
+      <div className="min-w-0 flex-1 space-y-3 text-[15px] leading-7 break-words">
+      <span className="sr-only">ObsequioGPT: </span>
       {groups.map((g, i) => g.list
         ? <ul key={i} className="list-disc space-y-1.5 pl-5">{g.items.map((x, j) => <li key={j}><Inline text={x} sources={turn.sources} /></li>)}</ul>
         : <p key={i} className="whitespace-pre-line"><Inline text={g.items[0]} sources={turn.sources} /></p>)}
       {turn.sources.length > 0 && (
         <ol aria-label="Sources" className="flex flex-wrap gap-2 pt-1 text-xs">
-          {turn.sources.map((s, i) => <li key={s.href}><Link href={s.href} className="block rounded-md border border-line bg-canvas px-2 py-1 leading-5 hover:border-line-strong"><span className="text-muted">{i + 1}. {KIND[s.kind]}</span> {s.title}</Link></li>)}
+          {turn.sources.map((s, i) => <li key={s.href}><Link href={s.href} className="block rounded-full border border-line bg-canvas px-3 py-1.5 leading-5 hover:border-line-strong"><span className="text-muted">{i + 1}. {KIND[s.kind]}</span> {s.title}</Link></li>)}
         </ol>
       )}
+      </div>
     </div>
   );
 }

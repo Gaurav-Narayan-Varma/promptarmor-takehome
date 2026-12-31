@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/site";
 
 /** The part of the quickstart that shows it, icon, title, text. */
 const FEATURES: [string, LucideIcon, string, string][] = [
-  ["compliance-reviewer", Sparkles, "Ask AI", "Ask about any policy, law or submission and get an answer with links to its sources. It only sees what you’re allowed to."],
+  ["compliance-reviewer", Sparkles, "ObsequioGPT", "Ask about any policy, law or submission and get an answer with links to its sources. It only sees what you’re allowed to."],
   ["self-healing", RefreshCw, "Self-healing policies", "When an ad is approved after some back and forth, AI spots what your policies missed and drafts a new one for you to approve."],
   ["corporate-affiliate", BookOpenText, "Compliance library", "Your policies next to the federal law they rest on, quoted word for word."],
   ["compliance-reviewer", BellRing, "Law change alerts", "The law is checked every week. When it changes, AI suggests policy updates for a reviewer to approve."],
