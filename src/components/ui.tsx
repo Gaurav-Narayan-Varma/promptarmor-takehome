@@ -1,4 +1,6 @@
 "use client";
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { LABELS, type Lane, type Severity, type Status } from "@/lib/domain";
 
 const SEV: Record<Severity, string> = {
@@ -30,6 +32,20 @@ export function PageHead({ title, sub, children }: { title: string; sub?: string
       </div>
       {children}
     </div>
+  );
+}
+
+export function Breadcrumb({ parent, href, current }: { parent: string; href: string; current: string }) {
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className="flex items-center gap-1.5 text-sm text-muted">
+        <li className="shrink-0"><Link href={href} className="hover:text-ink hover:underline">{parent}</Link></li>
+        <li className="flex min-w-0 items-center gap-1.5">
+          <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+          <span aria-current="page" className="truncate text-ink" title={current}>{current}</span>
+        </li>
+      </ol>
+    </nav>
   );
 }
 

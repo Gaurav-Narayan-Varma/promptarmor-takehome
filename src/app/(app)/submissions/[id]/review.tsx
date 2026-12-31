@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, useApi, useUser, type Detail, type Finding, type ListItem } from "@/components/client";
 import { Diff, MarkedCopy } from "@/components/copy";
 import { Preflight } from "@/components/preflight";
-import { Due, ErrorNote, Loading, PriorityChip, SeverityChip, StatusChip, dateTime } from "@/components/ui";
+import { Breadcrumb, Due, ErrorNote, Loading, PriorityChip, SeverityChip, StatusChip, dateTime } from "@/components/ui";
 import { LABELS, USERS, partnerName, userName } from "@/lib/domain";
 import { approvalBlocker } from "@/lib/risk";
 
@@ -55,7 +55,7 @@ export function Review({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/submissions" className="text-sm text-muted hover:underline">Back to {reviewer ? "queue" : "my submissions"}</Link>
+      <Breadcrumb parent={reviewer ? "Queue" : "My submissions"} href="/submissions" current={s.title} />
       <div className="mt-2 mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-xl">{s.title}</h1>
