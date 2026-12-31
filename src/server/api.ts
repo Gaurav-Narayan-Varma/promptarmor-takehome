@@ -104,7 +104,15 @@ const startAi = async (...versionIds: number[]) => {
 
 app.get("/policies/active", async (c) => c.json(await svc.activePolicies(await getDb())));
 
-app.get("/submissions", async (c) => c.json(await svc.list(await getDb(), c.var.user)));
+/** Opening the queue or a submission picks up any screening that was left stranded. */
+const resumeAi = async () => {
+  const ids = await svc.claimStalledAi(await getDb());
+  if (ids.length) await startAi(...ids);
+};
+app.get("/submissions", async (c) => {
+  await resumeAi();
+  return c.json(await svc.list(await getDb(), c.var.user));
+});
 
 app.post("/submissions", json(submissionInput), async (c) => {
   only("submitter", c.var.user);
@@ -113,7 +121,10 @@ app.post("/submissions", json(submissionInput), async (c) => {
   return c.json({ id: r.id }, 201);
 });
 
-app.get("/submissions/:id", async (c) => c.json(await svc.detail(await getDb(), c.var.user, idOf(c.req.param("id")))));
+app.get("/submissions/:id", async (c) => {
+  await resumeAi();
+  return c.json(await svc.detail(await getDb(), c.var.user, idOf(c.req.param("id"))));
+});
 
 app.post("/submissions/:id/versions", json(z.object({ body, expectedVersion: z.int() })), async (c) => {
   only("submitter", c.var.user);

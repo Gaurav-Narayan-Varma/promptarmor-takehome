@@ -1,5 +1,5 @@
 import { hashPassword } from "better-auth/crypto";
-import { eq, ne, notInArray } from "drizzle-orm";
+import { eq, inArray, ne, notInArray } from "drizzle-orm";
 import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
 import { assess, dueDate } from "@/lib/risk";
 import { scan, type Policy } from "@/lib/rules";
@@ -136,7 +136,9 @@ async function seedLibrary(root: Db) {
     if (!written.length) return;
     await db.insert(policyVersions).values(written.map(({ p, note }) => ({ policyId: p.id, version: p.version, snapshot: p, note, actor: "system" })));
     // Open work screened before this has to meet the new wording. A brand new database has none.
-    await rescreen(db, "system", [...missing, ...[...outdated, ...uncovered].flatMap(({ old, next }) => [old, next])], "Starter policies updated");
+    const queued = await rescreen(db, "system", [...missing, ...[...outdated, ...uncovered].flatMap(({ old, next }) => [old, next])], "Starter policies updated");
+    // Nothing here can start the AI, so leave these for the next request to claim straight away.
+    if (queued.length) await db.update(versions).set({ aiStartedAt: new Date(0) }).where(inArray(versions.id, queued));
   });
 }
 

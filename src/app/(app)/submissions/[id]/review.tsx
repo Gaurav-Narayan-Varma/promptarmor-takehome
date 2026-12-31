@@ -56,7 +56,7 @@ export function Review({ id }: { id: string }) {
   return (
     <>
       <Breadcrumb parent={reviewer ? "Queue" : "My submissions"} href="/submissions" current={s.title} />
-      <div className="mt-2 mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mt-6 mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-xl">{s.title}</h1>
           <p className="mt-1 text-sm text-muted">

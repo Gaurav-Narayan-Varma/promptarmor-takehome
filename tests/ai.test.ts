@@ -1,15 +1,20 @@
-import { expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 import type { NewSubmission } from "@/server/service";
 
 const aiScan = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai", async (original) => ({ ...(await original<typeof import("@/server/ai")>()), aiEnabled: () => true, aiScan }));
+const pending = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock("next/server", () => ({ after: (fn: () => Promise<unknown>) => void pending.push(fn()) }));
 vi.stubEnv("DATABASE_URL", "");
 
 const { getDb } = await import("@/server/db");
 const svc = await import("@/server/service");
 const { toFindings } = await import("@/server/ai");
 const { STARTER } = await import("@/lib/starter");
-const { USERS } = await import("@/lib/domain");
+const { DEMO_PASSWORD, USERS } = await import("@/lib/domain");
+const { policies, versions } = await import("@/server/schema");
+const { seed } = await import("@/server/seed");
 const [priya, , maya] = USERS;
 
 const input: NewSubmission = {
@@ -80,4 +85,39 @@ it("takes severity and citation from the library and drops anything outside it",
   const out = toFindings([f("made-up", null), f("clear-disclosures", "not in the copy"), f("superlative", "loans")], scan, STARTER, [{ ...finding, ruleId: "superlative", quote: "loans" } as never]);
   expect(out).toHaveLength(1);
   expect(out[0]).toMatchObject({ ruleId: "clear-disclosures", quote: null, severity: "medium", citation: "UDAAP, 12 U.S.C. § 5531(d)" });
+});
+
+describe("screenings nobody is running", () => {
+  const load = async (id: number) => (await svc.detail(await getDb(), priya, id)).versions[0];
+
+  it("are started by the next request after an upgrade re-screens the queue", async () => {
+    const db = await getDb();
+    const { app } = await import("@/server/api");
+    const { id, versionId } = await svc.createSubmission(db, maya, input);
+    aiScan.mockReset().mockResolvedValue([]);
+    await svc.runAi(db, versionId);
+    expect((await load(id)).aiStatus).toBe("done");
+    // As if an earlier release had shipped different wording.
+    await db.update(policies).set({ citation: "Old citation" }).where(eq(policies.id, "misleading-impression"));
+    await seed(db);
+    expect((await load(id)).aiStatus).toBe("failed"); // never stuck on "still running"
+
+    const request = (path: string, init = {}) => app.request(`http://localhost:3000/api${path}`, init);
+    const signIn = await request("/auth/sign-in/email", {
+      method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:3000" }, body: JSON.stringify({ email: USERS[0].email, password: DEMO_PASSWORD }),
+    });
+    const cookie = signIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    expect((await request("/submissions", { headers: { cookie } })).status).toBe(200);
+    await Promise.all(pending.splice(0));
+    expect((await load(id)).aiStatus).toBe("done");
+  });
+
+  it("are claimed once, and never while a run is under way", async () => {
+    const db = await getDb();
+    const { versionId } = await svc.createSubmission(db, maya, input);
+    expect(await svc.claimStalledAi(db)).not.toContain(versionId);
+    await db.update(versions).set({ aiStartedAt: new Date(Date.now() - 10 * 60_000) }).where(eq(versions.id, versionId));
+    const claims = (await Promise.all([svc.claimStalledAi(db), svc.claimStalledAi(db)])).flat();
+    expect(claims.filter((x) => x === versionId)).toHaveLength(1);
+  });
 });

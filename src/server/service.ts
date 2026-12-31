@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
@@ -210,6 +210,21 @@ export async function runAi(db: Db, versionId: number) {
     await tx.update(versions).set({ aiStatus }).where(eq(versions.id, v.id));
     await reassess(tx, s.id);
   });
+}
+
+/**
+ * Claims screenings that nothing is working on: ones cut off part-way, and ones an upgrade queued, since it can't call the AI itself.
+ * Claiming resets the clock, so two requests can't pick up the same one. A run that fails is marked as failed, so it isn't retried here.
+ */
+export async function claimStalledAi(db: Db) {
+  if (!aiEnabled()) return [];
+  const cutoff = new Date(Date.now() - AI_TIMEOUT);
+  const claimed = await db.update(versions).set({ aiStartedAt: new Date() }).where(and(
+    eq(versions.aiStatus, "pending"),
+    lt(sql`coalesce(${versions.aiStartedAt}, ${versions.createdAt})`, cutoff),
+    sql`exists (select 1 from ${submissions} where ${submissions.id} = ${versions.submissionId} and ${submissions.status} = 'in_review' and ${submissions.currentVersion} = ${versions.number})`,
+  )).returning({ id: versions.id });
+  return claimed.map((v) => v.id);
 }
 
 export async function restartAi(db: Db, s: Submission) {
