@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DEMO_PASSWORD, USERS } from "@/lib/domain";
 
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
-vi.stubEnv("ANTHROPIC_API_KEY", "");
+vi.stubEnv("OPENROUTER_API_KEY", "");
 vi.stubEnv("DATABASE_URL", "");
 
 const { app } = await import("@/server/api");

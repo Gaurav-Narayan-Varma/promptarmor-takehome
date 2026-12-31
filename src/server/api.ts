@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, type User } from "@/lib/domain";
 import { timingSafeEqual } from "node:crypto";
 import { CHECKS } from "@/lib/rules";
+import { aiEnabled } from "./ai";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as sync from "./regulations/sync";
@@ -106,7 +107,7 @@ app.get("/submissions", async (c) => c.json(await svc.list(await getDb(), c.var.
 app.post("/submissions", json(submissionInput), async (c) => {
   only("submitter", c.var.user);
   const r = await svc.createSubmission(await getDb(), c.var.user, c.req.valid("json"));
-  if (process.env.ANTHROPIC_API_KEY) await startAi(r.versionId);
+  if (aiEnabled()) await startAi(r.versionId);
   return c.json({ id: r.id }, 201);
 });
 
@@ -118,7 +119,7 @@ app.post("/submissions/:id/versions", json(z.object({ body, expectedVersion: z.i
   const s = await svc.load(db, idOf(c.req.param("id")), c.var.user);
   const { body, expectedVersion } = c.req.valid("json");
   const r = await svc.addVersion(db, c.var.user, s, body, expectedVersion);
-  if (process.env.ANTHROPIC_API_KEY) await startAi(r.versionId);
+  if (aiEnabled()) await startAi(r.versionId);
   return c.json({ id: r.id }, 201);
 });
 
@@ -205,7 +206,7 @@ app.get("/policies/:id", async (c) => c.json(await svc.policyDetail(await getDb(
 
 const save = async (user: User, id: string | null, policy: svc.PolicyInput, expected: number, note: string) => {
   const { versionIds, ...r } = await svc.savePolicy(await getDb(), user, id, policy, expected, note);
-  if (process.env.ANTHROPIC_API_KEY && versionIds.length) await startAi(...versionIds);
+  if (aiEnabled() && versionIds.length) await startAi(...versionIds);
   return { ...r, rescreened: versionIds.length };
 };
 app.post("/policies", json(z.object({ policy: policyInput })), async (c) =>

@@ -6,7 +6,7 @@ import { STARTER } from "@/lib/starter";
 
 const aiScan = vi.hoisted(() => vi.fn());
 const on = vi.hoisted(() => ({ ai: true }));
-vi.mock("@/server/ai", () => ({ aiEnabled: () => on.ai, aiScan }));
+vi.mock("@/server/ai", async (original) => ({ ...(await original<typeof import("@/server/ai")>()), aiEnabled: () => on.ai, aiScan }));
 vi.stubEnv("DATABASE_URL", "");
 const { getDb } = await import("@/server/db");
 const svc = await import("@/server/service");

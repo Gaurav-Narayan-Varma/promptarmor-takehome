@@ -9,7 +9,7 @@ const fetchNotices = vi.hoisted(() => vi.fn());
 const pending = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.mock("next/server", () => ({ after: (fn: () => Promise<unknown>) => void pending.push(fn()) }));
 vi.mock("@/server/regulations/fetch", async (original) => ({ ...(await original<object>()), fetchAll, fetchNotices }));
-vi.stubEnv("ANTHROPIC_API_KEY", "");
+vi.stubEnv("OPENROUTER_API_KEY", "");
 vi.stubEnv("DATABASE_URL", "");
 vi.stubEnv("CRON_SECRET", "cron-test-secret");
 

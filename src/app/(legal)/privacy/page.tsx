@@ -12,7 +12,7 @@ export default function Privacy() {
       <h2>Cookies and browser storage</h2>
       <p>One cookie keeps you signed in, and your browser remembers your light or dark theme. We don’t use advertising or analytics cookies.</p>
       <h2>Who processes it</h2>
-      <p>The site runs on Vercel and its database on Neon. When AI screening is turned on, submitted copy is sent to Anthropic to be checked. Copy you type into the checker on the home page stays in your browser.</p>
+      <p>The site runs on Vercel and its database on Neon. When AI screening is turned on, submitted copy is sent through OpenRouter to an AI provider to be checked. Copy you type into the checker on the home page stays in your browser.</p>
     </>
   );
 }

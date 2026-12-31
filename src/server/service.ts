@@ -5,12 +5,12 @@ import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { compareLive } from "@/lib/live-check";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
 import { quoteFound, sourceOf } from "@/lib/sources";
-import { aiEnabled, aiScan } from "./ai";
+import { AiError, aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
 import { events, findings, lawReviews, laws, liveChecks, policies, policyVersions, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
-  constructor(public status: 400 | 403 | 404 | 409, message: string) {
+  constructor(public status: 400 | 403 | 404 | 409 | 502, message: string) {
     super(message);
   }
 }
@@ -214,7 +214,7 @@ export async function runAi(db: Db, versionId: number) {
 }
 
 export async function restartAi(db: Db, s: Submission) {
-  if (!aiEnabled()) throw new AppError(400, "AI screening is off. Set ANTHROPIC_API_KEY to turn it on.");
+  if (!aiEnabled()) throw new AppError(400, "AI screening is off. Set OPENROUTER_API_KEY to turn it on.");
   const v = await currentVersion(db, s);
   if (s.status !== "in_review" || !["failed", "skipped"].includes(effectiveAi(v)))
     throw new AppError(409, "AI screening has already run on this version.");
@@ -358,7 +358,9 @@ export async function evalAi(db: Db, id: string): Promise<RawFinding[]> {
   if (!c) throw new AppError(404, "Eval case not found.");
   if (!aiEnabled()) throw new AppError(409, "AI screening is off.");
   const scoped = (await library(db)).policies.filter((p) => inScope(p, c));
-  return aiScan(c, scoped, scan(c, scoped));
+  return aiScan(c, scoped, scan(c, scoped)).catch((e) => {
+    throw e instanceof AiError ? new AppError(502, e.message) : e;
+  });
 }
 
 export const listPolicies = async (db: Db) => ({

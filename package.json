@@ -12,7 +12,6 @@
     "snapshot:laws": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/snapshot-laws.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "@hono/zod-validator": "^0.9.3",
     "@types/mdx": "^2.0.14",

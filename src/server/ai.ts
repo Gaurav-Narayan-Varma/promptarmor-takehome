@@ -1,11 +1,13 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { LABELS } from "@/lib/domain";
 import type { Policy, RawFinding, ScanInput } from "@/lib/rules";
 import { sourceOf } from "@/lib/sources";
 
-export const aiEnabled = () => !!process.env.ANTHROPIC_API_KEY;
+const key = () => process.env.OPENROUTER_API_KEY?.trim();
+export const aiEnabled = () => !!key();
+
+/** Any OpenRouter model that supports structured outputs works here. */
+const model = () => process.env.OPENROUTER_MODEL?.trim() || "anthropic/claude-opus-5.6";
 
 const outputFor = (ids: string[]) =>
   z.object({
@@ -39,41 +41,77 @@ For each finding:
 
 Return an empty list when the copy meets every policy: false alarms cost reviewers time.`;
 
+/** Problems whoever set up the key can fix, worded for them. */
+const FIXES: Record<number, string> = {
+  401: "OpenRouter rejected the API key. Check OPENROUTER_API_KEY.",
+  402: "The OpenRouter account or key is out of credits.",
+  403: "OpenRouter refused the request. Check the key's permissions and limits.",
+  404: "OpenRouter has no provider for this model. Check OPENROUTER_MODEL and your OpenRouter privacy settings.",
+  429: "OpenRouter is limiting requests. Try again in a minute.",
+};
+export class AiError extends Error {}
+
+interface Completion {
+  error?: { code?: number; message?: string };
+  choices?: { error?: { code?: number; message?: string }; finish_reason?: string | null; message?: { content?: string | null } }[];
+}
+
+/** One request to OpenRouter, answered as JSON in the given shape. */
+async function complete(schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
+  const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key()}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: model(),
+      messages,
+      max_tokens: 16000,
+      reasoning: { effort: "low" },
+      response_format: { type: "json_schema", json_schema: { name: "findings", strict: true, schema } },
+      // Only use providers that hold the answer to the schema.
+      provider: { require_parameters: true },
+    }),
+    signal: AbortSignal.timeout(50_000),
+  });
+  const data = (await r.json().catch(() => null)) as Completion | null;
+  const choice = data?.choices?.[0];
+  // A failure while the model is answering arrives inside a 200.
+  const error = data?.error ?? choice?.error;
+  if (!r.ok || error) {
+    const code = error?.code ?? r.status;
+    throw new AiError(FIXES[code] ?? `OpenRouter returned an error (${code}): ${error?.message ?? "no details"}`);
+  }
+  // Cut off or refused: a partial answer must never look like a clean result.
+  if (choice?.finish_reason !== "stop" || !choice.message?.content) {
+    throw new AiError(`AI screening returned no usable output (${choice?.finish_reason ?? "empty"}).`);
+  }
+  return JSON.parse(choice.message.content);
+}
+
 /**
  * Checks copy against the library policies that apply to it. Only ever adds findings: it cannot
  * approve, dismiss, or lower the severity of anything, and severity and citation come from the library.
  */
 export async function aiScan(input: ScanInput, policies: Policy[], known: RawFinding[]): Promise<RawFinding[]> {
   if (!policies.length) return [];
-  const client = new Anthropic({ timeout: 50_000, maxRetries: 0 });
   const library = policies.map((p) => ({
     id: p.id, title: p.title, severity: p.severity, check: p.check === "judgement" ? "judgement" : "wording", requirement: p.requirement, citation: p.citation,
     law: p.basis.map((b) => ({ citation: sourceOf(b.sourceId)?.citation, text: b.quote })),
   }));
-  const res = await client.beta.messages.parse({
-    model: "claude-opus-5-6",
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system: `${SYSTEM}\n\nCompliance library:\n${JSON.stringify(library, null, 1)}`,
-    output_config: { effort: "low", format: betaZodOutputFormat(outputFor(policies.map((p) => p.id))) },
-    messages: [
-      {
-        role: "user",
-        content: JSON.stringify({
-          product: LABELS[input.product],
-          channel: LABELS[input.channel],
-          affiliate: !!input.partnerId,
-          already_flagged: known.map((f) => ({ policy_id: f.ruleId, quote: f.quote })),
-          copy: input.body,
-        }),
-      },
-    ],
-  });
-  if (res.stop_reason !== "end_turn" || !res.parsed_output) {
-    throw new Error(`AI screening returned no usable output (${res.stop_reason})`);
-  }
-  return toFindings(res.parsed_output.findings, input, policies, known);
+  const output = outputFor(policies.map((p) => p.id));
+  const { findings } = output.parse(await complete(z.toJSONSchema(output), [
+    { role: "system", content: `${SYSTEM}\n\nCompliance library:\n${JSON.stringify(library, null, 1)}` },
+    {
+      role: "user",
+      content: JSON.stringify({
+        product: LABELS[input.product],
+        channel: LABELS[input.channel],
+        affiliate: !!input.partnerId,
+        already_flagged: known.map((f) => ({ policy_id: f.ruleId, quote: f.quote })),
+        copy: input.body,
+      }),
+    },
+  ]));
+  return toFindings(findings, input, policies, known);
 }
 
 export interface AiFinding { policy_id: string; quote: string | null; rationale: string; suggestion: string }

@@ -57,15 +57,15 @@ function Evals() {
     setFailed("");
     setAi({});
     const queue = [...EVALS];
-    let errors = 0;
+    const errors: string[] = [];
     const worker = async () => {
       for (let c = queue.shift(); c; c = queue.shift()) {
         const { id } = c;
-        await api<Hit[]>(`/evals/${id}/ai`, {}).then((hits) => setAi((a) => ({ ...a, [id]: hits })), () => { errors++; });
+        await api<Hit[]>(`/evals/${id}/ai`, {}).then((hits) => setAi((a) => ({ ...a, [id]: hits })), (e: Error) => { errors.push(e.message); });
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    if (errors) setFailed(`The AI check failed on ${errors} of ${EVALS.length} ads. Their results show the wording checks only.`);
+    if (errors.length) setFailed(`The AI check failed on ${errors.length} of ${EVALS.length} ads, so their results show the wording checks only. ${errors[0]}`);
     setRunning(false);
   }
 
@@ -73,7 +73,7 @@ function Evals() {
     <>
       <PageHead title="Evals" sub="How well screening does on ads where the right answer is already known. Scored against your library as it is now, so editing a policy can change the result.">
         {data.aiEnabled && (
-          <button className="btn" disabled={running} onClick={runAi} title={`Makes ${EVALS.length} AI requests on your API key`}>
+          <button className="btn" disabled={running} onClick={runAi} title={`Makes ${EVALS.length} requests on your OpenRouter key`}>
             {running ? `Checking ${done} of ${EVALS.length}…` : done ? "Run AI again" : "Run with AI"}
           </button>
         )}
