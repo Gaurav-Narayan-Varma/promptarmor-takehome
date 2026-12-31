@@ -1,0 +1,72 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useApi, type PolicyList } from "@/components/client";
+import { CHECK_LABEL, PolicyStatusChip, SOURCE_LABEL, scopeText } from "@/components/policy";
+import { Loading, PageHead, SeverityChip } from "@/components/ui";
+import { ReviewerOnly } from "@/components/shell";
+
+export default function Page() {
+  return <ReviewerOnly><Library /></ReviewerOnly>;
+}
+
+const VIEWS = { all: "All", regulation: "Regulatory", company: "Company", inactive: "Drafts and off" };
+type View = keyof typeof VIEWS;
+
+function Library() {
+  const { data, error } = useApi<PolicyList>("/policies");
+  const [view, setView] = useState<View>("all");
+  const [q, setQ] = useState("");
+  if (!data) return <Loading error={error} />;
+  const within = (v: View) => data.policies.filter((p) => (v === "inactive" ? p.status !== "active" : v === "all" || p.source === v));
+  const needle = q.trim().toLowerCase();
+  const rows = within(view).filter((p) => !needle || `${p.title} ${p.citation} ${p.requirement}`.toLowerCase().includes(needle));
+  const judgement = data.policies.filter((p) => p.status === "active" && p.check === "judgement").length;
+  return (
+    <>
+      <PageHead title="Compliance library" sub="The regulatory standards and company policies every submission is screened against.">
+        <Link href="/library/new" className="btn btn-primary">Add policy</Link>
+      </PageHead>
+      {!data.aiEnabled && judgement > 0 && (
+        <p className="mb-4 rounded-lg bg-medium-soft px-3 py-2 text-sm text-medium">
+          AI screening is off, so {judgement} {judgement === 1 ? "policy that needs" : "policies that need"} judgement can’t be checked automatically. Reviewers see them as a checklist instead.
+        </p>
+      )}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-subtle p-1">
+          {(Object.keys(VIEWS) as View[]).map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
+              className="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink aria-pressed:shadow-xs">
+              {VIEWS[v]} <span className="ml-1 font-normal tabular-nums">{within(v).length}</span>
+            </button>
+          ))}
+        </div>
+        <input className="field ml-auto max-w-64" type="search" placeholder="Search policies" aria-label="Search policies" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {!rows.length ? <p className="panel px-4 py-12 text-center text-sm text-muted">No policies here.</p> : (
+        <div className="panel overflow-x-auto">
+          <table className="w-full min-w-[860px]">
+            <thead className="border-b border-line">
+              <tr>{["Policy", "Type", "Applies to", "How it’s checked", "Severity", "Status"].map((h) => <th key={h} className="th">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((p) => (
+                <tr key={p.id} className="relative hover:bg-canvas">
+                  <td className="td max-w-sm">
+                    <Link href={`/library/${p.id}`} className="font-medium after:absolute after:inset-0">{p.title}</Link>
+                    <span className="mt-0.5 block text-xs text-muted">{p.citation}</span>
+                  </td>
+                  <td className="td whitespace-nowrap">{SOURCE_LABEL[p.source]}</td>
+                  <td className="td">{scopeText(p)}</td>
+                  <td className="td whitespace-nowrap">{CHECK_LABEL[p.check]}</td>
+                  <td className="td"><SeverityChip value={p.severity} /></td>
+                  <td className="td"><PolicyStatusChip value={p.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

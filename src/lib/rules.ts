@@ -8,7 +8,9 @@ export interface ScanInput {
 }
 
 export interface RawFinding {
+  /** The library policy this came from. */
   ruleId: string;
+  policyVersion?: number | null;
   severity: Severity;
   title: string;
   /** Exact text from the submission, or null when something is missing. */
@@ -18,6 +20,32 @@ export interface RawFinding {
   citation: string;
 }
 
+/** How a policy is applied. Only "judgement" needs the AI, or a person. */
+export const CHECKS = ["built_in", "flag", "require", "judgement"] as const;
+export type Check = (typeof CHECKS)[number];
+export type PolicySource = "regulation" | "company";
+export type PolicyStatus = "active" | "draft" | "off";
+
+export interface Policy {
+  id: string;
+  version: number;
+  status: PolicyStatus;
+  source: PolicySource;
+  severity: Severity;
+  title: string;
+  /** What the policy asks for. Reviewers, submitters and the AI all read this. */
+  requirement: string;
+  suggestion: string;
+  citation: string;
+  /** Empty means all of them. */
+  products: Product[];
+  channels: Channel[];
+  check: Check;
+  /** Plain phrases, never patterns, so a typo can't break or stall screening. */
+  phrases: string[];
+}
+
+/** The detection behind a built-in policy. Its wording, severity and scope live in the library. */
 interface Rule {
   id: string;
   severity: Severity;
@@ -26,7 +54,7 @@ interface Rule {
   suggestion: string;
   citation: string;
   products?: Product[];
-  applies?: (i: ScanInput) => boolean;
+  channels?: Channel[];
   /** Flag every match of this pattern... */
   match?: RegExp;
   /** ...unless this appears anywhere in the copy. */
@@ -38,7 +66,7 @@ interface Rule {
 const LOANS: Product[] = ["personal_loan", "mortgage_prequal"];
 const APR = /\bAPR\b|annual percentage rate/i;
 
-export const RULES: Rule[] = [
+const RULES: Rule[] = [
   {
     id: "guaranteed-approval",
     severity: "high",
@@ -172,7 +200,7 @@ export const RULES: Rule[] = [
     id: "affiliate-disclosure",
     severity: "high",
     title: "Missing affiliate relationship disclosure",
-    applies: (i) => i.channel === "affiliate" || !!i.partnerId,
+    channels: ["affiliate"],
     require: /\b(?:we (?:may )?(?:earn|receive|get)|paid (?:partner|advertis)|sponsored|advertis(?:er|ing) disclosure|compensat(?:ed|ion)|affiliate (?:link|partner|commission))/i,
     rationale: "Readers must be told the publisher is paid for referrals.",
     suggestion: "We may earn a commission when you apply through links on this page.",
@@ -182,7 +210,7 @@ export const RULES: Rule[] = [
     id: "email-optout",
     severity: "high",
     title: "Missing unsubscribe option",
-    applies: (i) => i.channel === "email",
+    channels: ["email"],
     require: /unsubscribe|opt[- ]?out/i,
     rationale: "Commercial email needs a clear way to opt out of future messages.",
     suggestion: "Add an unsubscribe link and ClearPath's postal address to the footer.",
@@ -192,7 +220,7 @@ export const RULES: Rule[] = [
     id: "sms-optout",
     severity: "high",
     title: "Missing STOP instructions",
-    applies: (i) => i.channel === "sms",
+    channels: ["sms"],
     require: /\b(?:reply|text) stop\b/i,
     rationale: "Marketing texts must explain how to opt out.",
     suggestion: "Reply STOP to opt out. Msg & data rates may apply.",
@@ -236,27 +264,106 @@ export const RULES: Rule[] = [
   },
 ];
 
+/** Starter policies no pattern can check. The AI applies them, or the reviewer when AI is off. */
+const JUDGEMENT: Omit<Rule, "match" | "unless" | "require">[] = [
+  {
+    id: "misleading-impression",
+    severity: "medium",
+    title: "Misleading overall impression",
+    rationale: "The copy as a whole must not leave a reasonable consumer with a false belief about cost, eligibility, speed, or outcome, even if each sentence is true on its own.",
+    suggestion: "Reword so the main message matches the terms.",
+    citation: "UDAAP, 12 U.S.C. §§ 5531, 5536",
+  },
+  {
+    id: "clear-disclosures",
+    severity: "medium",
+    title: "Qualifier is vague, buried, or contradicted",
+    rationale: "Conditions that change the meaning of a claim must be stated plainly and close to the claim. A disclosure can't contradict the headline it qualifies.",
+    suggestion: "Move the condition next to the claim and state it in plain words.",
+    citation: "FTC Act § 5; FTC .com Disclosures guidance",
+  },
+  {
+    id: "fixed-rate",
+    severity: "high",
+    title: "\"Fixed\" used for a rate or payment that can change",
+    rationale: "Mortgage copy can't call a rate or payment fixed when it can increase, unless it says equally prominently how long it is fixed and that it can rise afterwards.",
+    suggestion: "State how long the rate is fixed and that it may increase after that.",
+    citation: "Reg Z, 12 CFR § 1026.24(i)(1)",
+    products: ["mortgage_prequal"],
+  },
+  {
+    id: "typical-testimonials",
+    severity: "medium",
+    title: "Testimonial implies results most people won't get",
+    rationale: "A customer story that describes savings, approval, or credit score results must reflect what people generally achieve, or clearly say what they generally achieve.",
+    suggestion: "State the typical result next to the testimonial, or remove the figures.",
+    citation: "FTC Endorsement Guides, 16 CFR § 255.2",
+  },
+  {
+    id: "respectful-tone",
+    severity: "low",
+    title: "Shames or frightens people about debt",
+    rationale: "House tone: describe what the product does. Don't mock, shame, or frighten readers about owing money.",
+    suggestion: "Describe the benefit without judging the reader's finances.",
+    citation: "ClearPath policy MKT-09",
+  },
+];
+
+const starter = ({ rationale, products = [], channels = [], ...r }: (typeof JUDGEMENT)[number], check: Check): Policy => ({
+  id: r.id, severity: r.severity, title: r.title, suggestion: r.suggestion, citation: r.citation, requirement: rationale,
+  products, channels, check, phrases: [], version: 1, status: "active",
+  source: r.citation.startsWith("ClearPath policy") ? "company" : "regulation",
+});
+/** What a new library begins with. After that, the database is the source of truth. */
+export const STARTER: Policy[] = [...RULES.map((r) => starter(r, "built_in")), ...JUDGEMENT.map((r) => starter(r, "judgement"))];
+
+/** Protects the screening itself, so it can't be edited or turned off. */
+export const LOCKED = ["reviewer-manipulation"];
+
+/** Partner copy counts as affiliate copy, whichever channel it runs on. */
+export const inScope = (p: Pick<Policy, "products" | "channels">, i: Pick<ScanInput, "product" | "channel" | "partnerId">) =>
+  (!p.products.length || p.products.includes(i.product)) &&
+  (!p.channels.length || p.channels.includes(i.channel) || (!!i.partnerId && p.channels.includes("affiliate")));
+
+const phrasePattern = (phrases: string[]) => {
+  const parts = phrases.map((p) =>
+    p.trim().replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&").replace(/['’]/g, "['’]").replace(/["“”]/g, '["“”]').replace(/\s+/g, "\\s+"),
+  );
+  // Longest first, so "guaranteed low rate" wins over "guaranteed".
+  parts.sort((a, b) => b.length - a.length);
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${parts.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+};
+
+const BUILT_IN = new Map(RULES.map((r) => [r.id, r]));
+function detector(p: Policy): Pick<Rule, "match" | "unless" | "require"> | undefined {
+  if (p.check === "built_in") return BUILT_IN.get(p.id);
+  if (p.check === "judgement" || !p.phrases.length) return undefined;
+  return p.check === "flag" ? { match: phrasePattern(p.phrases) } : { require: phrasePattern(p.phrases) };
+}
+
 /** Pure and synchronous: used in the browser as you type, and re-run on the server. */
-export function scan(input: ScanInput): RawFinding[] {
+export function scan(input: ScanInput, policies: Policy[]): RawFinding[] {
   const out: RawFinding[] = [];
-  for (const r of RULES) {
-    if (r.products && !r.products.includes(input.product)) continue;
-    if (r.applies && !r.applies(input)) continue;
+  for (const p of policies) {
+    if (p.status !== "active" || !inScope(p, input)) continue;
+    const d = detector(p);
+    if (!d) continue;
     const base = {
-      ruleId: r.id,
-      severity: r.severity,
-      title: r.title,
-      rationale: r.rationale,
-      suggestion: r.suggestion,
-      citation: r.citation,
+      ruleId: p.id,
+      policyVersion: p.version,
+      severity: p.severity,
+      title: p.title,
+      rationale: p.requirement,
+      suggestion: p.suggestion,
+      citation: p.citation,
     };
-    if (r.require) {
-      if (!r.require.test(input.body)) out.push({ ...base, quote: null });
+    if (d.require) {
+      if (input.body.search(d.require) < 0) out.push({ ...base, quote: null });
       continue;
     }
-    if (!r.match || r.unless?.test(input.body)) continue;
+    if (!d.match || (d.unless && input.body.search(d.unless) >= 0)) continue;
     const seen = new Set<string>();
-    for (const m of input.body.matchAll(r.match)) {
+    for (const m of input.body.matchAll(d.match)) {
       const key = m[0].toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);

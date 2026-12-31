@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
 import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, type User } from "@/lib/domain";
+import { CHECKS } from "@/lib/rules";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as svc from "./service";
@@ -25,6 +26,24 @@ const submissionInput = z.object({
   goLiveAt: z.coerce.date().nullable(),
   body,
 });
+
+const text = (what: string, max: number) => z.string().trim().min(1, `Add ${what}.`).max(max, `Keep ${what} under ${max} characters.`);
+const policyInput = z
+  .object({
+    status: z.enum(["active", "draft", "off"]),
+    source: z.enum(["regulation", "company"]),
+    severity: z.enum(["high", "medium", "low"]),
+    title: text("a title", 120),
+    requirement: text("what the policy requires", 2000),
+    suggestion: text("suggested wording", 1000),
+    citation: text("a citation or internal reference", 200),
+    products: z.array(z.enum(PRODUCTS)).max(PRODUCTS.length),
+    channels: z.array(z.enum(CHANNELS)).max(CHANNELS.length),
+    check: z.enum(CHECKS),
+    phrases: z.array(z.string().trim().min(2, "Each phrase needs at least 2 characters.").max(150, "Keep each phrase under 150 characters.")).max(50, "Use up to 50 phrases."),
+  })
+  .refine((p) => p.phrases.length || (p.check !== "flag" && p.check !== "require"), "Add at least one phrase.")
+  .transform((p) => (p.check === "flag" || p.check === "require" ? p : { ...p, phrases: [] }));
 
 export const app = new Hono<Env>().basePath("/api");
 
@@ -56,10 +75,18 @@ const idOf = (raw: string) => {
   if (!Number.isInteger(n) || n < 1 || n > 2_147_483_647) throw new svc.AppError(404, "Not found.");
   return n;
 };
-const startAi = async (versionId: number) => {
+const startAi = async (...versionIds: number[]) => {
   const db = await getDb();
-  after(() => svc.runAi(db, versionId));
+  after(async () => {
+    const queue = [...versionIds];
+    const worker = async () => {
+      for (let id = queue.shift(); id !== undefined; id = queue.shift()) await svc.runAi(db, id);
+    };
+    await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  });
 };
+
+app.get("/policies/active", async (c) => c.json(await svc.activePolicies(await getDb())));
 
 app.get("/submissions", async (c) => c.json(await svc.list(await getDb(), c.var.user)));
 
@@ -158,6 +185,21 @@ app.post("/submissions/:id/revoke", json(z.object({ reason: z.string().trim().mi
   const db = await getDb();
   await svc.revoke(db, c.var.user, await svc.load(db, idOf(c.req.param("id")), c.var.user), c.req.valid("json").reason);
   return c.json({ ok: true });
+});
+
+app.get("/policies", async (c) => c.json(await svc.listPolicies(await getDb())));
+app.get("/policies/:id", async (c) => c.json(await svc.policyDetail(await getDb(), c.req.param("id"))));
+
+const save = async (user: User, id: string | null, policy: svc.PolicyInput, expected: number, note: string) => {
+  const { versionIds, ...r } = await svc.savePolicy(await getDb(), user, id, policy, expected, note);
+  if (process.env.ANTHROPIC_API_KEY && versionIds.length) await startAi(...versionIds);
+  return { ...r, rescreened: versionIds.length };
+};
+app.post("/policies", json(z.object({ policy: policyInput })), async (c) =>
+  c.json(await save(c.var.user, null, c.req.valid("json").policy, 0, "Created"), 201));
+app.post("/policies/:id", json(z.object({ policy: policyInput, expectedVersion: z.int(), note: text("the reason for this change", 500) })), async (c) => {
+  const { policy, expectedVersion, note } = c.req.valid("json");
+  return c.json(await save(c.var.user, c.req.param("id"), policy, expectedVersion, note));
 });
 
 app.get("/monitoring", async (c) => c.json(await svc.monitoring(await getDb())));

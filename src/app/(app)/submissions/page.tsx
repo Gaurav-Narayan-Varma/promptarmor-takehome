@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, useApi, useUser, type ListItem } from "@/components/client";
+import { api, useApi, useUser, type ActivePolicies, type ListItem } from "@/components/client";
 import { Due, ErrorNote, LaneChip, Loading, PageHead, StatusChip, relative } from "@/components/ui";
 import { LABELS, partnerName, userName, type Status } from "@/lib/domain";
 
@@ -24,6 +24,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const { data: lib } = useApi<ActivePolicies>(view === "fast" ? "/policies/active" : null);
   const queue = items.filter((i) => i.status === "in_review");
   const views: Record<View, [string, ListItem[]]> = {
     all: ["To review", queue],
@@ -76,7 +77,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
             {batch.length === rows.length ? "Clear selection" : "Select all"}
           </button>
           <button className="btn btn-primary" disabled={!batch.length || busy} onClick={approve}>{busy ? "Approving…" : `Approve ${batch.length || ""} selected`}</button>
-          <span className="text-muted">Copy is shown in full below, so you can read before approving.</span>
+          <span className="text-muted">Copy is shown in full below, so you can read before approving.{lib && !lib.aiEnabled && lib.judgement > 0 && " AI is off, so the library’s judgement policies are yours to check."}</span>
         </div>
       )}
       <Table rows={rows} view={view} picked={picked} toggle={(id) => setPicked((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; })} />

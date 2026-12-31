@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { Channel, Product } from "@/lib/domain";
-import { scan } from "@/lib/rules";
+import { STARTER, scan } from "@/lib/rules";
 import { MarkedCopy } from "./copy";
 import { SeverityChip } from "./ui";
 
@@ -16,7 +16,7 @@ export function LiveDemo() {
   const [n, setN] = useState(0);
   const [body, setBody] = useState(SAMPLES[0].body);
   const { product, channel } = SAMPLES[n];
-  const found = useMemo(() => (body.trim() ? scan({ body, product, channel }) : []), [body, product, channel]);
+  const found = useMemo(() => (body.trim() ? scan({ body, product, channel }, STARTER) : []), [body, product, channel]);
   return (
     <div className="panel overflow-hidden text-left shadow-xl shadow-black/10">
       <div className="flex flex-wrap items-center gap-1 border-b border-line bg-canvas px-4 py-2.5">

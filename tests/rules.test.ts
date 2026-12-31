@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { compareLive } from "@/lib/live-check";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
-import { scan, type ScanInput } from "@/lib/rules";
+import { STARTER, scan, type Policy, type ScanInput } from "@/lib/rules";
 
 const ids = (body: string, o: Partial<ScanInput> = {}) =>
-  scan({ body: `ClearPath ${body}`, product: "personal_loan", channel: "landing_page", ...o }).map((f) => f.ruleId);
+  scan({ body: `ClearPath ${body}`, product: "personal_loan", channel: "landing_page", ...o }, STARTER).map((f) => f.ruleId);
 
 describe("policy rules", () => {
   it.each([
@@ -32,7 +32,32 @@ describe("policy rules", () => {
 
   it("quotes text exactly as submitted", () => {
     const body = "ClearPath: GUARANTEED Approval";
-    expect(body).toContain(scan({ body, product: "personal_loan", channel: "search" })[0].quote);
+    expect(body).toContain(scan({ body, product: "personal_loan", channel: "search" }, STARTER)[0].quote);
+  });
+});
+
+describe("custom policies", () => {
+  const custom = (o: Partial<Policy>): Policy => ({ ...STARTER[0], id: "c", products: [], channels: [], check: "flag", phrases: [], ...o });
+  const run = (body: string, o: Partial<Policy>, i: Partial<ScanInput> = {}) => scan({ body, product: "personal_loan", channel: "email", ...i }, [custom(o)]);
+
+  it("flags whole phrases, whatever the capitals, spacing or quote style", () => {
+    expect(run("Get EASY   money, you’re set", { phrases: ["easy money", "you're set"] }).map((f) => f.quote)).toEqual(["EASY   money", "you’re set"]);
+    expect(run("uneasy moneylender", { phrases: ["easy money"] })).toEqual([]);
+  });
+  it("treats phrases as text, not patterns", () => {
+    expect(run("anything", { phrases: [".*", "(a+)+$"] })).toEqual([]);
+    expect(run("Only $0 (really)!", { phrases: ["$0 (really)!"] })[0].quote).toBe("$0 (really)!");
+  });
+  it("requires any one of the phrases", () => {
+    const o = { check: "require" as const, phrases: ["Member FDIC", "FDIC insured"] };
+    expect(run("Accounts are fdic insured.", o)).toEqual([]);
+    expect(run("Accounts are safe.", o)[0].quote).toBeNull();
+  });
+  it("respects scope and status, and counts partner copy as affiliate", () => {
+    const o = { phrases: ["cash"], channels: ["affiliate" as const] };
+    expect(run("cash", o)).toEqual([]);
+    expect(run("cash", o, { partnerId: "lendfinder" })).toHaveLength(1);
+    expect(run("cash", { phrases: ["cash"], status: "draft" })).toEqual([]);
   });
 });
 
@@ -61,8 +86,8 @@ describe("triage", () => {
 describe("live check", () => {
   const approved = { body: "ClearPath loans.", product: "personal_loan" as const, channel: "search" as const };
   it("separates match, drift and violation", () => {
-    expect(compareLive(approved, "ClearPath   loans. ").result).toBe("match");
-    expect(compareLive(approved, "ClearPath personal loans.").result).toBe("drift");
-    expect(compareLive(approved, "ClearPath loans. Guaranteed approval").result).toBe("violation");
+    expect(compareLive(approved, "ClearPath   loans. ", STARTER).result).toBe("match");
+    expect(compareLive(approved, "ClearPath personal loans.", STARTER).result).toBe("drift");
+    expect(compareLive(approved, "ClearPath loans. Guaranteed approval", STARTER).result).toBe("violation");
   });
 });

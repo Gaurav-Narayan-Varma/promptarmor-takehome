@@ -1,7 +1,7 @@
 import { bigint, boolean, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { AiStatus, Channel, FindingStatus, Lane, Product, Role, Severity, Status } from "@/lib/domain";
 import type { LiveResult } from "@/lib/live-check";
-import type { RawFinding } from "@/lib/rules";
+import type { Check, Policy, PolicySource, PolicyStatus, RawFinding } from "@/lib/rules";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -32,6 +32,9 @@ export const versions = pgTable("versions", {
   number: integer("number").notNull(),
   body: text("body").notNull(),
   aiStatus: text("ai_status").$type<AiStatus>().notNull(),
+  aiStartedAt: ts("ai_started_at"),
+  /** The library revision this was last screened against. */
+  libraryRevision: integer("library_revision").notNull().default(0),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -40,6 +43,7 @@ export const findings = pgTable("findings", {
   versionId: integer("version_id").notNull().references(() => versions.id),
   source: text("source").$type<"rules" | "ai">().notNull(),
   ruleId: text("rule_id").notNull(),
+  policyVersion: integer("policy_version"),
   severity: text("severity").$type<Severity>().notNull(),
   title: text("title").notNull(),
   quote: text("quote"),
@@ -69,6 +73,34 @@ export const liveChecks = pgTable("live_checks", {
   result: text("result").$type<LiveResult>().notNull(),
   findings: jsonb("findings").$type<RawFinding[]>().notNull(),
   checkedBy: text("checked_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const policies = pgTable("policies", {
+  id: text("id").primaryKey(),
+  version: integer("version").notNull().default(1),
+  status: text("status").$type<PolicyStatus>().notNull(),
+  source: text("source").$type<PolicySource>().notNull(),
+  severity: text("severity").$type<Severity>().notNull(),
+  title: text("title").notNull(),
+  requirement: text("requirement").notNull(),
+  suggestion: text("suggestion").notNull(),
+  citation: text("citation").notNull(),
+  products: jsonb("products").$type<Product[]>().notNull(),
+  channels: jsonb("channels").$type<Channel[]>().notNull(),
+  check: text("check_type").$type<Check>().notNull(),
+  phrases: jsonb("phrases").$type<string[]>().notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Append-only, like events. The latest id doubles as the library's revision number. */
+export const policyVersions = pgTable("policy_versions", {
+  id: serial("id").primaryKey(),
+  policyId: text("policy_id").notNull().references(() => policies.id),
+  version: integer("version").notNull(),
+  snapshot: jsonb("snapshot").$type<Policy>().notNull(),
+  note: text("note").notNull(),
+  actor: text("actor").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -183,11 +215,26 @@ CREATE TABLE IF NOT EXISTS live_checks (
   live_body text NOT NULL, result text NOT NULL, findings jsonb NOT NULL, checked_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS policies (
+  id text PRIMARY KEY, version integer NOT NULL DEFAULT 1, status text NOT NULL, source text NOT NULL, severity text NOT NULL,
+  title text NOT NULL, requirement text NOT NULL, suggestion text NOT NULL, citation text NOT NULL,
+  products jsonb NOT NULL, channels jsonb NOT NULL, check_type text NOT NULL, phrases jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS policy_versions (
+  id serial PRIMARY KEY, policy_id text NOT NULL REFERENCES policies(id), version integer NOT NULL, snapshot jsonb NOT NULL,
+  note text NOT NULL, actor text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (policy_id, version)
+);
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_started_at timestamptz;
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS library_revision integer NOT NULL DEFAULT 0;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS policy_version integer;
 CREATE INDEX IF NOT EXISTS submissions_status_due ON submissions (status, due_at);
 CREATE INDEX IF NOT EXISTS findings_version ON findings (version_id);
 CREATE INDEX IF NOT EXISTS events_submission ON events (submission_id);
 CREATE OR REPLACE FUNCTION events_append_only() RETURNS trigger AS $$
-BEGIN RAISE EXCEPTION 'events is append-only'; END $$ LANGUAGE plpgsql;
+BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER events_no_change BEFORE UPDATE OR DELETE ON events
+  FOR EACH ROW EXECUTE FUNCTION events_append_only();
+CREATE OR REPLACE TRIGGER policy_versions_no_change BEFORE UPDATE OR DELETE ON policy_versions
   FOR EACH ROW EXECUTE FUNCTION events_append_only();
 `;

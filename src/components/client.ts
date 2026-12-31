@@ -13,6 +13,9 @@ export type Detail = Result<typeof svc.detail>;
 export type Finding = Detail["versions"][number]["findings"][number];
 export type MonitorItem = Result<typeof svc.monitoring>[number];
 export type Insights = Result<typeof svc.insights>;
+export type PolicyList = Result<typeof svc.listPolicies>;
+export type PolicyDetail = Result<typeof svc.policyDetail>;
+export type ActivePolicies = Result<typeof svc.activePolicies>;
 export type AuditItem = Result<typeof svc.auditLog>[number];
 
 const UserContext = createContext<User | null>(null);

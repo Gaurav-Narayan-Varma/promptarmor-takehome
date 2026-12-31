@@ -203,3 +203,82 @@ describe("insights", () => {
     expect(r.inQueue).toBeGreaterThan(0);
   });
 });
+
+describe("compliance library", () => {
+  const policy = {
+    status: "active", source: "company", severity: "high", title: "No holiday pressure", requirement: "Don't tie borrowing to gift guilt.",
+    suggestion: "Describe the product.", citation: "ClearPath policy MKT-10", products: [], channels: [], check: "flag", phrases: ["gift guilt"],
+  };
+  const add = async (o = {}) => call("priya", "/policies", { policy: { ...policy, ...o } });
+  const edit = (id: string, expectedVersion: number, o = {}, note = "Because") => call("priya", `/policies/${id}`, { policy: { ...policy, ...o }, expectedVersion, note });
+  const found = async (id: number) => (await call("priya", `/submissions/${id}`)).json.versions.at(-1).findings as { id: number; ruleId: string; status: string }[];
+
+  it("is for reviewers, and shows submitters only the active checks", async () => {
+    for (const u of ["maya", "jordan"]) {
+      expect((await call(u, "/policies")).status).toBe(403);
+      expect((await call(u, "/policies", { policy })).status).toBe(403);
+    }
+    await add({ status: "draft", title: "Secret draft" });
+    const active = await call("maya", "/policies/active");
+    expect(active.status).toBe(200);
+    expect(active.text).not.toContain("Secret draft");
+    expect((await call(null, "/policies/active")).status).toBe(401);
+  });
+
+  it("validates policies", async () => {
+    expect((await add({ phrases: [] })).status).toBe(400);
+    expect((await add({ citation: " " })).status).toBe(400);
+    expect((await add({ check: "built_in", phrases: [] })).status).toBe(400);
+    expect((await call("priya", "/policies/nope")).status).toBe(404);
+  });
+
+  it("re-screens open work when a policy is added, changed or turned off", async () => {
+    const id = await create({ body: "ClearPath loans. Beat the gift guilt." });
+    const decided = await create({ body: "ClearPath loans. Less gift guilt." });
+    await decide(decided, "changes_requested", 1, "Reword");
+    const p = (await add()).json;
+    const f = (await found(id)).find((f) => f.ruleId === p.id)!;
+    expect(f.status).toBe("open");
+    expect(await found(decided)).toHaveLength(0);
+    expect((await decide(id, "approved")).status).toBe(409);
+
+    await call("priya", `/findings/${f.id}`, { status: "dismissed", reason: "Quoting a customer" });
+    await add({ title: "Unrelated", phrases: ["zzz"] });
+    expect((await found(id)).find((x) => x.id === f.id)!.status).toBe("dismissed");
+    expect((await edit(p.id, 1, { requirement: "Stricter now." })).json.version).toBe(2);
+    expect((await found(id)).find((x) => x.id === f.id)!.status).toBe("open");
+
+    await edit(p.id, 2, { status: "off" });
+    expect((await found(id)).some((x) => x.ruleId === p.id)).toBe(false);
+    const d = (await call("priya", `/submissions/${id}`)).json;
+    expect(d.events.filter((e: { type: string }) => e.type === "rescreened").length).toBe(3);
+  });
+
+  it("keeps every version, with a reason, and refuses stale edits", async () => {
+    const p = (await add({ title: "Versioned", phrases: ["qqq"] })).json;
+    expect((await edit(p.id, 1, {}, " ")).status).toBe(400);
+    expect((await edit(p.id, 1, { title: "Renamed" }, "Clearer")).status).toBe(200);
+    expect((await edit(p.id, 1, { title: "Lost update" })).status).toBe(409);
+    const { history } = (await call("priya", `/policies/${p.id}`)).json;
+    expect(history.map((h: { note: string; snapshot: { title: string } }) => [h.note, h.snapshot.title])).toEqual([["Clearer", "Renamed"], ["Created", "Versioned"]]);
+    const { sql } = await import("drizzle-orm");
+    await expect((await getDb()).execute(sql`delete from policy_versions`)).rejects.toThrow();
+  });
+
+  it("lets built-in policies be edited but not the one guarding the screening", async () => {
+    const list = (await call("priya", "/policies")).json.policies;
+    const get = (id: string) => list.find((p: { id: string }) => p.id === id);
+    const save = (id: string, o = {}) => call("priya", `/policies/${id}`, { policy: { ...get(id), ...o }, expectedVersion: 1, note: "Test" });
+    expect((await save("reviewer-manipulation", { status: "off" })).status).toBe(403);
+    expect((await save("superlative", { check: "flag", phrases: ["best"] })).status).toBe(400);
+    expect((await save("superlative", { severity: "low" })).status).toBe(200);
+    const id = await create({ body: "ClearPath has the best rates." });
+    expect((await found(id))[0]).toMatchObject({ ruleId: "superlative", severity: "low", policyVersion: 2 });
+  });
+
+  it("gives reviewers a checklist of what the wording checks can't judge", async () => {
+    const id = await create();
+    expect((await call("priya", `/submissions/${id}`)).json.judgement.length).toBeGreaterThan(2);
+    expect((await call("maya", `/submissions/${id}`)).json.judgement).toEqual([]);
+  });
+});

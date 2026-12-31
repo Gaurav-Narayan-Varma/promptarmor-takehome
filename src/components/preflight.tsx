@@ -1,15 +1,18 @@
 "use client";
 import { useMemo } from "react";
 import { scan, type ScanInput } from "@/lib/rules";
+import { useApi, type ActivePolicies } from "./client";
 import { SeverityChip } from "./ui";
 
 /** Policy checks that run in the browser, so problems get fixed before a reviewer sees them. */
 export function Preflight({ input }: { input: ScanInput }) {
-  const found = useMemo(() => (input.body.trim() ? scan(input) : null), [input]);
+  const { data, error } = useApi<ActivePolicies>("/policies/active");
+  const found = useMemo(() => (data && input.body.trim() ? scan(input, data.policies) : null), [input, data]);
   return (
     <section className="panel p-4" aria-live="polite">
       <h2 className="text-sm font-semibold">Before you submit</h2>
-      {!found ? <p className="mt-2 text-sm text-muted">Policy checks appear here as you write.</p>
+      {error && !data ? <p className="mt-2 text-sm text-muted">Couldn’t load the policy checks. You can still submit, and they’ll run then.</p>
+      : !found ? <p className="mt-2 text-sm text-muted">Policy checks appear here as you write.</p>
       : !found.length ? <p className="mt-2 text-sm text-ok">No policy issues found. A reviewer still makes the final decision.</p>
       : (
         <>

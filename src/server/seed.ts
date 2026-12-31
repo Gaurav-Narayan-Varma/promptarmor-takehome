@@ -2,9 +2,9 @@ import { hashPassword } from "better-auth/crypto";
 import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
 import { compareLive } from "@/lib/live-check";
 import { assess, dueDate } from "@/lib/risk";
-import { scan } from "@/lib/rules";
+import { STARTER, scan } from "@/lib/rules";
 import type { Db } from "./db";
-import { account, events, findings, liveChecks, submissions, user, versions } from "./schema";
+import { account, events, findings, liveChecks, policies, policyVersions, submissions, user, versions } from "./schema";
 
 const HOUR = 3_600_000;
 
@@ -84,8 +84,18 @@ async function seedAccounts(db: Db) {
   }
 }
 
+/** Adds any starter policy the library has never had. Existing ones are never touched. */
+async function seedLibrary(db: Db) {
+  const existing = new Set((await db.select({ id: policies.id }).from(policies)).map((p) => p.id));
+  const missing = STARTER.filter((p) => !existing.has(p.id));
+  if (!missing.length) return;
+  await db.insert(policies).values(missing);
+  await db.insert(policyVersions).values(missing.map((p) => ({ policyId: p.id, version: 1, snapshot: p, note: "Starter library", actor: "system" })));
+}
+
 export async function seed(db: Db) {
   await seedAccounts(db);
+  await seedLibrary(db);
   if (await db.query.submissions.findFirst()) return;
   const now = Date.now();
   const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR);
@@ -93,7 +103,7 @@ export async function seed(db: Db) {
 
   const add = async (s: Seed, extra: Partial<typeof submissions.$inferInsert>, version = 1, submittedAgo = s.ago) => {
     const partnerId = s.partner ?? null;
-    const raw = scan({ body: s.body, product: s.product, channel: s.channel, partnerId });
+    const raw = scan({ body: s.body, product: s.product, channel: s.channel, partnerId }, STARTER);
     const { score, lane } = assess({
       channel: s.channel, partnerId, aiStatus: "skipped",
       findings: raw.map((f) => ({ severity: f.severity, status: "open" })),
@@ -133,7 +143,7 @@ export async function seed(db: Db) {
       const bad = good + " You're pre-approved. Act now!";
       const again = ago - wait - 10;
       const { row, raw } = await add(s, { status: "approved", assignee: reviewer, decidedAt: at(again - 4) }, 2, again);
-      await addVersion(row.id, 1, bad, ago, scan({ body: bad, product, channel, partnerId: partner }), "accepted");
+      await addVersion(row.id, 1, bad, ago, scan({ body: bad, product, channel, partnerId: partner }, STARTER), "accepted");
       await addVersion(row.id, 2, good, again, raw);
       log.push(
         { submissionId: row.id, version: 1, actor: s.by!, type: "submitted", createdAt: at(ago) },
@@ -145,7 +155,7 @@ export async function seed(db: Db) {
     if (partner === "homewise" || partner === "quickcash") {
       const liveBody = partner === "homewise" ? good : good.replace("Approval is subject to credit review.", "Guaranteed approval for every reader!");
       const row = (await db.query.submissions.findFirst({ where: (t, { eq }) => eq(t.title, title) }))!;
-      const r = compareLive({ body: good, product, channel, partnerId: partner }, liveBody);
+      const r = compareLive({ body: good, product, channel, partnerId: partner }, liveBody, STARTER);
       await db.insert(liveChecks).values({ submissionId: row.id, version: row.currentVersion, liveBody, checkedBy: "priya", createdAt: at(20 - i), ...r });
       log.push({ submissionId: row.id, version: row.currentVersion, actor: "priya", type: "live_check", detail: r.result, createdAt: at(20 - i) });
     }

@@ -22,7 +22,7 @@ export function SiteHeader() {
 }
 
 const COLUMNS: [string, [string, string][]][] = [
-  ["Product", [["Pre-screening", "/#pre-screening"], ["Review queue", "/#queue"], ["Live monitoring", "/#monitoring"], ["Audit log", "/#audit"]]],
+  ["Product", [["Compliance library", "/#library"], ["Pre-screening", "/#pre-screening"], ["Review queue", "/#queue"], ["Live monitoring", "/#monitoring"], ["Audit log", "/#audit"]]],
   ["Teams", [["Compliance", "/#teams"], ["Marketing", "/#checker"], ["Affiliate partners", "/#control"], ["Customers", "/#customers"]]],
   ["Resources", [["Try the checker", "/#checker"], ["How it works", "/#how"], ["Security", "/#control"], ["Sign in", "/login"]]],
   ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"]]],

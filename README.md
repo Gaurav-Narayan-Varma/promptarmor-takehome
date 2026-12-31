@@ -18,15 +18,16 @@ A person makes every decision. Automation can flag copy or change its lane, but 
 
 ## Core features
 
-The brief didn't list features. These are the seven I chose:
+The brief didn't list features. These are the eight I chose:
 
-1. **Structured intake** with checks that run as you type
-2. **Automated pre-screening**: 20 policy rules, plus optional AI screening for problems that keywords miss
-3. **Risk-based queue** with due dates, assignment, and fast lane batch approval
-4. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
-5. **Versions and resubmission** with diffs and remembered dismissals
-6. **Live copy monitoring** that compares what a partner is running with what was approved, and can revoke approval
-7. **Audit log and insights**: an append-only history, CSV export, and throughput metrics calculated from it
+1. **Compliance library** of regulatory standards and company policies, owned and edited by the compliance team. Everything below screens against it
+2. **Structured intake** with checks that run as you type
+3. **Automated pre-screening**: wording checks, plus optional AI screening that applies the policies needing judgement
+4. **Risk-based queue** with due dates, assignment, and fast lane batch approval
+5. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
+6. **Versions and resubmission** with diffs and remembered dismissals
+7. **Live copy monitoring** that compares what a partner is running with what was approved, and can revoke approval
+8. **Audit log and insights**: an append-only history, CSV export, and throughput metrics calculated from it
 
 ## Try it
 
@@ -36,7 +37,8 @@ From the landing page, choose **Try the demo** and pick a demo account. Sign out
 2. Open the **Fast lane** tab and approve the clean items together.
 3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
 4. In **Live monitoring**, open *QuickCash loan offer page*, which changed after approval.
-5. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
+5. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
+6. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
 
 ## Run it
 
@@ -63,14 +65,14 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 |---|---|
 | `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
 | `BETTER_AUTH_SECRET` | Signs login sessions. **Required in production** (`openssl rand -base64 32`). Development has a built-in fallback |
-| `ANTHROPIC_API_KEY` | Turns on AI screening (`claude-opus-5-6`, which requires 30-day data retention). Without it, submissions are labelled "Rules only" |
+| `ANTHROPIC_API_KEY` | Turns on AI screening (`claude-opus-5-6`, which requires 30-day data retention). Without it, submissions are labelled "Wording checks only", and reviewers get the judgement policies as a checklist |
 
 ## How it's built
 
 Next.js (App Router), a Hono API mounted at `/api`, Better Auth, Drizzle, and Postgres.
 
 ```
-src/lib/rules.ts       Policy rules. Pure, so the browser and server run the same checks
+src/lib/rules.ts       Starter policies and wording checks. Pure, so the browser and server run the same ones
 src/lib/risk.ts        Risk score, lanes, due dates, approval gate
 src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
@@ -81,6 +83,9 @@ src/server/ai.ts       AI screening
 Decisions worth knowing about:
 
 - **Submitted copy is untrusted.** Affiliates have a reason to manipulate an automated reviewer. Hidden text and embedded instructions are flagged as high severity, the model receives copy as data, it can only add findings, and any quote it returns must really appear in the copy.
+- **The library is the only standard.** The AI gets the active policies that apply to a submission, and every finding must name one. Severity and citation come from the library, not the model.
+- **A policy change reaches open work.** Saving one re-screens the queue in the same transaction. Confirmed findings stay, and a dismissal is reopened if that policy changed. Decided work isn't touched.
+- **Policies use plain phrases, not patterns**, so a typo can't break or stall screening. Every edit is a new version with a reason, in an append-only table.
 - **Failure means more review, not less.** If AI screening fails, the item stays out of the fast lane and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
 - **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is a submitter who sees only their own work. Reviewer access has to be granted in the database (`role` in `users`).
@@ -90,7 +95,8 @@ Decisions worth knowing about:
 
 - The demo accounts share a public password, shown on the login page. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
 - Email addresses aren't verified, and there is no password reset or screen for managing accounts yet.
-- The rules and citations are a realistic starting set, not legal advice. Compliance counsel should own them.
+- The starter policies and citations are a realistic starting set, not legal advice. Compliance counsel should own them.
+- Any reviewer can publish a policy change. A second approver may be wanted for that.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.
 - Due dates use clock hours, not business hours.

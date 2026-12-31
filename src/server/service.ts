@@ -1,11 +1,11 @@
-import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { compareLive } from "@/lib/live-check";
-import { scan, type RawFinding } from "@/lib/rules";
+import { LOCKED, inScope, scan, type Policy, type RawFinding } from "@/lib/rules";
 import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
-import { events, findings, liveChecks, submissions, user as users, versions } from "./schema";
+import { events, findings, liveChecks, policies, policyVersions, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
   constructor(public status: 400 | 403 | 404 | 409, message: string) {
@@ -20,7 +20,7 @@ type Version = typeof versions.$inferSelect;
 const AI_TIMEOUT = 3 * 60_000;
 /** A background scan can be killed with its server; don't leave it "pending" forever. */
 const effectiveAi = (v: Version): AiStatus =>
-  v.aiStatus === "pending" && Date.now() - v.createdAt.getTime() > AI_TIMEOUT ? "failed" : v.aiStatus;
+  v.aiStatus === "pending" && Date.now() - (v.aiStartedAt ?? v.createdAt).getTime() > AI_TIMEOUT ? "failed" : v.aiStatus;
 
 const canSee = (u: User, s: Submission) =>
   u.role === "reviewer" || (u.partnerId ? s.partnerId === u.partnerId : s.submittedBy === u.id);
@@ -55,8 +55,50 @@ async function reassess(db: Db, submissionId: number) {
     .where(eq(submissions.id, submissionId));
 }
 
-const insertFindings = (db: Db, versionId: number, source: "rules" | "ai", raw: RawFinding[]) =>
-  raw.length ? db.insert(findings).values(raw.map((f) => ({ ...f, versionId, source }))) : null;
+/** Screening holds this shared while it reads the library; publishing a policy holds it alone. So nothing is screened against a library that is mid-change. */
+const LIBRARY_LOCK = 727402;
+
+async function library(db: Db) {
+  const [all, [{ revision }]] = await Promise.all([
+    db.select().from(policies).where(eq(policies.status, "active")).orderBy(policies.id),
+    db.select({ revision: sql<number>`coalesce(max(${policyVersions.id}), 0)::int` }).from(policyVersions),
+  ]);
+  return { policies: all, revision };
+}
+async function lockedLibrary(tx: Db) {
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(${LIBRARY_LOCK})`);
+  return library(tx);
+}
+const screening = (revision: number) => ({
+  aiStatus: aiEnabled() ? ("pending" as const) : ("skipped" as const),
+  aiStartedAt: new Date(),
+  libraryRevision: revision,
+});
+
+const sameIssue = (a: RawFinding, b: RawFinding) => a.ruleId === b.ruleId && a.quote === b.quote;
+/** A dismissal stands only while the policy still says what it said when it was dismissed. */
+const samePolicy = (a: RawFinding, b: RawFinding) => (a.policyVersion ?? 1) === (b.policyVersion ?? 1);
+
+/** Bring a version's stored findings in line with a new screening, keeping the reviewer's judgements. */
+async function syncFindings(tx: Db, versionId: number, source: "rules" | "ai", raw: RawFinding[]) {
+  const old = await tx.select().from(findings).where(and(eq(findings.versionId, versionId), eq(findings.source, source)));
+  let changed = false;
+  for (const f of raw) {
+    const o = old.find((o) => sameIssue(o, f));
+    if (!o) {
+      await tx.insert(findings).values({ ...f, versionId, source });
+      changed = true;
+      continue;
+    }
+    const reopen = o.status === "dismissed" && !samePolicy(o, f);
+    if (reopen || o.severity !== f.severity) changed = true;
+    await tx.update(findings).set({ ...f, ...(reopen && { status: "open", resolution: null }) }).where(eq(findings.id, o.id));
+  }
+  // The AI can word things differently each run, so what a person already judged is kept.
+  const gone = old.filter((o) => !raw.some((f) => sameIssue(o, f)) && (source === "rules" || o.status === "open"));
+  if (gone.length) await tx.delete(findings).where(inArray(findings.id, gone.map((o) => o.id)));
+  return changed || gone.length > 0;
+}
 
 export interface NewSubmission {
   title: string;
@@ -73,15 +115,16 @@ export async function createSubmission(db: Db, user: User, input: NewSubmission)
   if (input.channel === "affiliate" && !partnerId) throw new AppError(400, "Choose the affiliate partner.");
   const { body, ...rest } = input;
   return db.transaction(async (tx) => {
+    const lib = await lockedLibrary(tx);
     const [s] = await tx
       .insert(submissions)
       .values({ ...rest, partnerId, submittedBy: user.id, dueAt: new Date() })
       .returning();
     const [v] = await tx
       .insert(versions)
-      .values({ submissionId: s.id, number: 1, body, aiStatus: aiEnabled() ? "pending" : "skipped" })
+      .values({ submissionId: s.id, number: 1, body, ...screening(lib.revision) })
       .returning();
-    await insertFindings(tx, v.id, "rules", scan({ body, ...rest, partnerId }));
+    await syncFindings(tx, v.id, "rules", scan({ body, ...rest, partnerId }, lib.policies));
     await reassess(tx, s.id);
     await log(tx, s, user.id, "submitted");
     return { id: s.id, versionId: v.id };
@@ -92,6 +135,7 @@ export async function addVersion(db: Db, user: User, s: Submission, body: string
   const prev = await currentVersion(db, s);
   if (prev.body.trim() === body.trim()) throw new AppError(400, "Edit the copy before resubmitting.");
   return db.transaction(async (tx) => {
+    const lib = await lockedLibrary(tx);
     const number = expected + 1;
     const now = new Date();
     const [row] = await tx
@@ -102,18 +146,18 @@ export async function addVersion(db: Db, user: User, s: Submission, body: string
     if (!row) throw stale();
     const [v] = await tx
       .insert(versions)
-      .values({ submissionId: s.id, number, body, aiStatus: aiEnabled() ? "pending" : "skipped" })
+      .values({ submissionId: s.id, number, body, ...screening(lib.revision) })
       .returning();
     // A finding the reviewer already dismissed stays dismissed, so nobody judges it twice.
     const dismissed = await tx
       .select()
       .from(findings)
       .where(and(eq(findings.versionId, prev.id), eq(findings.status, "dismissed"), eq(findings.source, "rules")));
-    const raw = scan({ body, product: s.product, channel: s.channel, partnerId: s.partnerId });
+    const raw = scan({ body, product: s.product, channel: s.channel, partnerId: s.partnerId }, lib.policies);
     if (raw.length) {
       await tx.insert(findings).values(
         raw.map((f) => {
-          const before = dismissed.find((d) => d.ruleId === f.ruleId && d.quote === f.quote);
+          const before = dismissed.find((d) => sameIssue(d, f) && samePolicy(d, f));
           return {
             ...f,
             versionId: v.id,
@@ -139,7 +183,9 @@ export async function runAi(db: Db, versionId: number) {
   let raw: RawFinding[] = [];
   let aiStatus: AiStatus = "done";
   try {
-    raw = await aiScan(input, scan(input));
+    const lib = await library(db);
+    const scoped = lib.policies.filter((p) => inScope(p, input));
+    raw = await aiScan(input, scoped, scan(input, scoped));
   } catch (e) {
     console.error("AI screening failed", e);
     aiStatus = "failed";
@@ -150,13 +196,15 @@ export async function runAi(db: Db, versionId: number) {
       .from(submissions)
       .where(eq(submissions.id, s.id))
       .for("update");
+    // The library changed while this ran, so a newer run has taken over.
+    const [now] = await tx.select().from(versions).where(eq(versions.id, v.id));
+    if (now.libraryRevision !== v.libraryRevision) return;
     // If a reviewer already decided, or a newer version exists, don't change what they decided on.
     if (cur.status !== "in_review" || cur.currentVersion !== v.number) {
       await tx.update(versions).set({ aiStatus }).where(eq(versions.id, v.id));
       return;
     }
-    await tx.delete(findings).where(and(eq(findings.versionId, v.id), eq(findings.source, "ai")));
-    await insertFindings(tx, v.id, "ai", raw);
+    if (aiStatus === "done") await syncFindings(tx, v.id, "ai", raw);
     await tx.update(versions).set({ aiStatus }).where(eq(versions.id, v.id));
     await reassess(tx, s.id);
   });
@@ -167,7 +215,7 @@ export async function restartAi(db: Db, s: Submission) {
   const v = await currentVersion(db, s);
   if (s.status !== "in_review" || !["failed", "skipped"].includes(effectiveAi(v)))
     throw new AppError(409, "AI screening has already run on this version.");
-  await db.update(versions).set({ aiStatus: "pending", createdAt: new Date() }).where(eq(versions.id, v.id));
+  await db.update(versions).set({ aiStatus: "pending", aiStartedAt: new Date() }).where(eq(versions.id, v.id));
   await reassess(db, s.id);
   return v.id;
 }
@@ -225,7 +273,7 @@ export const comment = (db: Db, user: User, s: Submission, text: string) => log(
 export async function checkLive(db: Db, user: User, s: Submission, liveBody: string) {
   if (s.status !== "approved") throw new AppError(409, "Only approved copy can be checked against live copy.");
   const v = await currentVersion(db, s);
-  const r = compareLive({ body: v.body, product: s.product, channel: s.channel, partnerId: s.partnerId }, liveBody);
+  const r = compareLive({ body: v.body, product: s.product, channel: s.channel, partnerId: s.partnerId }, liveBody, (await library(db)).policies);
   await db.insert(liveChecks).values({ submissionId: s.id, version: v.number, liveBody, checkedBy: user.id, ...r });
   await log(db, s, user.id, "live_check", r.result);
   return r;
@@ -241,6 +289,77 @@ export async function revoke(db: Db, user: User, s: Submission, reason: string) 
     if (!row) throw stale();
     await log(tx, row, user.id, "approval_revoked", reason);
   });
+}
+
+// ---- Compliance library ----
+
+export type PolicyInput = Omit<Policy, "id" | "version">;
+
+/** Re-run screening on queued work a policy change touches, so nobody approves against old rules. */
+async function rescreen(tx: Db, user: User, scopes: Policy[], title: string) {
+  const lib = await library(tx);
+  const queue = await tx.select().from(submissions).where(eq(submissions.status, "in_review")).orderBy(submissions.id).for("update");
+  const touched: number[] = [];
+  for (const s of queue.filter((s) => scopes.some((p) => inScope(p, s)))) {
+    const v = await currentVersion(tx, s);
+    const changed = await syncFindings(tx, v.id, "rules", scan({ ...s, body: v.body }, lib.policies));
+    await tx.update(versions).set(screening(lib.revision)).where(eq(versions.id, v.id));
+    await reassess(tx, s.id);
+    if (changed) await log(tx, s, user.id, "rescreened", `Policy changed: ${title}`);
+    touched.push(v.id);
+  }
+  return touched;
+}
+
+export async function savePolicy(db: Db, user: User, id: string | null, input: PolicyInput, expected: number, note: string) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${LIBRARY_LOCK})`);
+    let before: Policy | undefined;
+    let next: Policy;
+    if (id) {
+      before = await tx.query.policies.findFirst({ where: eq(policies.id, id) });
+      if (!before) throw new AppError(404, "Policy not found.");
+      if (LOCKED.includes(id)) throw new AppError(403, "This policy protects the screening itself, so it can't be changed.");
+      if (before.version !== expected) throw new AppError(409, "Someone else changed this policy. Refresh to see the latest.");
+      if ((before.check === "built_in") !== (input.check === "built_in")) throw new AppError(400, "A built-in check can't be swapped. Turn this policy off and add a new one.");
+      next = { ...input, id, version: expected + 1 };
+      await tx.update(policies).set({ ...next, updatedAt: new Date() }).where(eq(policies.id, id));
+    } else {
+      if (input.check === "built_in") throw new AppError(400, "Choose how this policy is checked.");
+      next = { ...input, id: crypto.randomUUID(), version: 1 };
+      await tx.insert(policies).values(next);
+    }
+    await tx.insert(policyVersions).values({ policyId: next.id, version: next.version, snapshot: next, note, actor: user.id });
+    const scopes = [before, next].filter((p) => p?.status === "active") as Policy[];
+    const versionIds = scopes.length ? await rescreen(tx, user, scopes, next.title) : [];
+    return { id: next.id, version: next.version, versionIds };
+  });
+}
+
+export const listPolicies = async (db: Db) => ({
+  policies: await db.select().from(policies).orderBy(policies.title),
+  aiEnabled: aiEnabled(),
+});
+
+export async function policyDetail(db: Db, id: string) {
+  const policy = await db.query.policies.findFirst({ where: eq(policies.id, id) });
+  if (!policy) throw new AppError(404, "Policy not found.");
+  const history = await db
+    .select({ ...getTableColumns(policyVersions), actorName: users.name })
+    .from(policyVersions)
+    .leftJoin(users, eq(users.id, policyVersions.actor))
+    .where(eq(policyVersions.policyId, id))
+    .orderBy(desc(policyVersions.version));
+  return { policy, history, locked: LOCKED.includes(id), aiEnabled: aiEnabled() };
+}
+
+/** What the browser needs to check copy as it's typed. Drafts never leave the compliance team. */
+export async function activePolicies(db: Db) {
+  const [checks, [{ judgement }]] = await Promise.all([
+    db.select().from(policies).where(and(eq(policies.status, "active"), ne(policies.check, "judgement"))).orderBy(policies.id),
+    db.select({ judgement: sql<number>`count(*)::int` }).from(policies).where(and(eq(policies.status, "active"), eq(policies.check, "judgement"))),
+  ]);
+  return { policies: checks, judgement, aiEnabled: aiEnabled() };
 }
 
 // ---- Reads ----
@@ -282,6 +401,7 @@ export async function detail(db: Db, user: User, id: number) {
     .from(findings)
     .where(inArray(findings.versionId, vs.map((v) => v.id)))
     .orderBy(findings.id);
+  const judgement = user.role === "reviewer" ? (await library(db)).policies.filter((p) => p.check === "judgement" && inScope(p, s)) : [];
   return {
     ...s,
     submitterName: submitter?.name ?? s.submittedBy,
@@ -289,6 +409,8 @@ export async function detail(db: Db, user: User, id: number) {
     events: history,
     liveChecks: checks,
     aiEnabled: aiEnabled(),
+    /** For the reviewer to apply by hand when the AI hasn't. */
+    judgement: judgement.map(({ id, title, requirement, citation }) => ({ id, title, requirement, citation })),
   };
 }
 

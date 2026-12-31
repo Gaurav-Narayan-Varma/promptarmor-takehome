@@ -13,6 +13,7 @@ const EVENT: Record<string, string> = {
   changes_requested: "requested changes", confirmed_finding: "confirmed a finding", dismissed_finding: "dismissed a finding",
   reopened_finding: "reopened a finding", assigned: "assigned this to", comment: "commented",
   live_check: "checked the live copy", approval_revoked: "revoked approval",
+  rescreened: "changed a policy, so this was screened again",
 };
 
 export function Review({ id }: { id: string }) {
@@ -112,6 +113,20 @@ export function Review({ id }: { id: string }) {
               ))}
             </ul>
           </section>
+          {canJudge && current.aiStatus !== "done" && current.aiStatus !== "pending" && s.judgement.length > 0 && (
+            <section className="panel p-4">
+              <h2 className="text-sm font-semibold">Check these yourself</h2>
+              <p className="mt-1 text-sm text-muted">These policies need judgement, and AI hasn’t screened this copy.</p>
+              <ul className="mt-3 divide-y divide-line">
+                {s.judgement.map((p) => (
+                  <li key={p.id} className="py-3 text-sm last:pb-0">
+                    <Link href={`/library/${p.id}`} className="font-medium hover:underline">{p.title}</Link>
+                    <p className="mt-1 text-muted">{p.requirement}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
     </>
@@ -119,7 +134,7 @@ export function Review({ id }: { id: string }) {
 }
 
 function AiNote({ status, retry }: { status: string; retry?: () => void }) {
-  const text = { pending: "AI screening…", done: "Rules and AI", failed: "Rules only, AI failed", skipped: "Rules only" }[status];
+  const text = { pending: "AI screening…", done: "Library checks and AI", failed: "AI failed, wording checks only", skipped: "Wording checks only" }[status];
   return (
     <span className="text-xs text-muted">{text}{(status === "failed" || status === "skipped") && retry && <button className="ml-2 cursor-pointer text-brand underline" onClick={retry}>Run AI</button>}</span>
   );
@@ -129,6 +144,7 @@ function FindingRow({ f, active, busy, canJudge, onPick, resolve }: {
   f: Finding; active: boolean; busy: boolean; canJudge: boolean; onPick: () => void;
   resolve: (s: "open" | "accepted" | "dismissed", reason: string) => Promise<boolean>;
 }) {
+  const reviewer = useUser().role === "reviewer";
   const [reason, setReason] = useState<string | null>(null);
   const done = f.status !== "open";
   return (
@@ -142,7 +158,8 @@ function FindingRow({ f, active, busy, canJudge, onPick, resolve }: {
         <>
           <p className="mt-2">{f.rationale}</p>
           <p className="mt-2 rounded-md bg-brand-soft px-3 py-2">{f.suggestion}</p>
-          <p className="mt-2 text-xs text-muted">{f.citation}{f.source === "ai" && ". Found by AI, so verify the citation."}</p>
+          <p className="mt-2 text-xs text-muted">{f.citation}{f.source === "ai" && (f.ruleId === "ai" ? ". Found by AI, so verify the citation." : ". Found by AI.")}
+            {reviewer && f.ruleId !== "ai" && <> <Link href={`/library/${f.ruleId}`} className="underline hover:text-ink">See policy</Link></>}</p>
         </>
       )}
       {done && <p className="mt-2 text-xs font-medium">{f.status === "accepted" ? "Confirmed: needs a fix" : `Dismissed${f.resolution ? `: ${f.resolution}` : ""}`}</p>}

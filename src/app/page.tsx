@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, ChevronDown, FileText, GitCompareArrows, ListOrdered, MessageSquareText, ScanSearch, ScrollText, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, BookOpenText, ChevronDown, FileText, GitCompareArrows, ListOrdered, MessageSquareText, ScanSearch, ScrollText, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Diff, MarkedCopy } from "@/components/copy";
 import { LogoCarousel, Stories } from "@/components/customers";
@@ -7,7 +7,7 @@ import { LiveDemo } from "@/components/live-demo";
 import { SiteFooter, SiteHeader } from "@/components/site";
 import { LaneChip } from "@/components/ui";
 import { CHANNELS, PRODUCTS, type Lane } from "@/lib/domain";
-import { RULES } from "@/lib/rules";
+import { STARTER } from "@/lib/rules";
 
 const LANES: [string, string, Lane][] = [
   ["Holiday debt payoff listicle", "Risk 100, 7 findings", "priority"],
@@ -16,8 +16,9 @@ const LANES: [string, string, Lane][] = [
 ];
 
 const BEFORE: [string, LucideIcon, string, string][] = [
+  ["library", BookOpenText, "Compliance library", "Regulatory standards and your own policies in one place. Your team edits them, and every change is versioned and re-screens the open queue."],
   ["intake", FileText, "Structured intake", "One form for every product, channel, and partner. Copy is checked as it’s written, so fewer drafts bounce."],
-  ["pre-screening", ScanSearch, "Automated pre-screening", "Policy rules flag the exact words, cite the rule, and suggest a fix. Optional AI screening looks for what keywords miss."],
+  ["pre-screening", ScanSearch, "Automated pre-screening", "Policy rules flag the exact words, cite the rule, and suggest a fix. Optional AI screening applies the ones that take judgement."],
   ["queue", ListOrdered, "Risk-ranked queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy goes to a fast lane you can approve in one pass."],
   ["workspace", MessageSquareText, "Review workspace", "Copy, findings, and history sit side by side. Confirm the issues you agree with and the feedback note is drafted for you."],
 ];
@@ -107,7 +108,7 @@ export default function Landing() {
           </div>
           <dl className="mt-4 grid gap-4 md:grid-cols-3">
             {[
-              [RULES.length, "policy rules run on every submission"],
+              [STARTER.length, "starter policies, ready for your team to edit"],
               [CHANNELS.length * PRODUCTS.length, `product and channel combinations, across ${PRODUCTS.length} products and ${CHANNELS.length} channels`],
               [0, "approvals made without a person"],
             ].map(([n, label]) => (
@@ -143,7 +144,7 @@ export default function Landing() {
             </div>
             <div>
               <h2 className="font-display text-4xl text-balance sm:text-5xl">Approve faster before launch</h2>
-              <p className="mt-4 text-lg text-pretty text-muted">Four features that take copy from first draft to a decision.</p>
+              <p className="mt-4 text-lg text-pretty text-muted">Five features that take copy from first draft to a decision.</p>
               <Features items={BEFORE} name="before" />
             </div>
           </section>
