@@ -92,6 +92,7 @@ Next.js (App Router), a Hono API mounted at `/api`, Better Auth, Drizzle, and Po
 ```
 content/docs           The public docs at /docs (Fumadocs). Add an .mdx file and list it in meta.json
 src/lib/rules.ts       Wording checks. Pure, so the browser and server run the same ones
+src/lib/evals.ts       The answer key behind the Evals tab, with a source for every real case
 src/lib/starter.ts     Starter policies and the passages of law they quote
 src/lib/sources.ts     Every law the library fetches
 src/lib/risk.ts        Risk score, lanes, due dates, approval gate
@@ -122,6 +123,8 @@ Decisions worth knowing about:
 - Some duties can't be judged from copy: how a mortgage partner is paid (RESPA), whether a page's pixels honor opt-outs (CCPA), or whether a text list has consent (TCPA). These appear as reviewer checklist items.
 - US Code and California regulation pages don't give an amendment date, so changes there are found only by comparing the text.
 - Any reviewer can publish a policy change. A second approver may be wanted for that.
+- The Evals tab has 30 violations and 30 compliant ads. 19 violations quote real ads from official documents, 6 are real cases in our wording, and 5 are written from the rules. Some cases are allegations, not rulings, and each says which. The compliant ads are our own and need a compliance professional to confirm them.
+- With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. 21 of the 26 it doesn't catch break only policies that need judgement, so they depend on the AI, which hasn't been measured yet.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.
 - Due dates use clock hours, not business hours.

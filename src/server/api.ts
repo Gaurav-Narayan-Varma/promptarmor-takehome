@@ -230,6 +230,8 @@ app.post("/laws/sync", async (c) => {
   return c.json({ id }, 202);
 });
 
+app.post("/evals/:id/ai", async (c) => c.json(await svc.evalAi(await getDb(), c.req.param("id"))));
+
 app.get("/monitoring", async (c) => c.json(await svc.monitoring(await getDb())));
 app.get("/insights", async (c) => c.json(await svc.insights(await getDb())));
 app.get("/audit", async (c) => c.json(await svc.auditLog(await getDb())));

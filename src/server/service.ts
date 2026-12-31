@@ -1,5 +1,6 @@
 import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
+import { EVALS } from "@/lib/evals";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { compareLive } from "@/lib/live-check";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
@@ -349,6 +350,15 @@ export async function savePolicy(db: Db, user: User, id: string | null, input: P
     const versionIds = scopes.length ? await rescreen(tx, user.id, scopes, `Policy changed: ${next.title}`) : [];
     return { id: next.id, version: next.version, versionIds };
   });
+}
+
+/** What the AI adds for one eval case, on top of the wording checks. Nothing is stored. */
+export async function evalAi(db: Db, id: string): Promise<RawFinding[]> {
+  const c = EVALS.find((c) => c.id === id);
+  if (!c) throw new AppError(404, "Eval case not found.");
+  if (!aiEnabled()) throw new AppError(409, "AI screening is off.");
+  const scoped = (await library(db)).policies.filter((p) => inScope(p, c));
+  return aiScan(c, scoped, scan(c, scoped));
 }
 
 export const listPolicies = async (db: Db) => ({
