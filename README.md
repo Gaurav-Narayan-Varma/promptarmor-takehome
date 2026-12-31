@@ -90,6 +90,7 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 Next.js (App Router), a Hono API mounted at `/api`, Better Auth, Drizzle, and Postgres.
 
 ```
+content/docs           The public docs at /docs (Fumadocs). Add an .mdx file and list it in meta.json
 src/lib/rules.ts       Wording checks. Pure, so the browser and server run the same ones
 src/lib/starter.ts     Starter policies and the passages of law they quote
 src/lib/sources.ts     Every law the library fetches

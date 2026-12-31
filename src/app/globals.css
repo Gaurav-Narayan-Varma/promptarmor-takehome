@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --font-sans: var(--font-geist), system-ui, sans-serif;
@@ -63,6 +67,26 @@
   --color-low-soft: #f3f4f6;
 }
 
+/* The docs use Fumadocs' names for colors. Point them at ours, so both themes carry over. */
+:root {
+  --color-fd-background: var(--color-panel);
+  --color-fd-foreground: var(--color-ink);
+  --color-fd-muted: var(--color-subtle);
+  --color-fd-muted-foreground: var(--color-muted);
+  --color-fd-popover: var(--color-panel);
+  --color-fd-popover-foreground: var(--color-ink);
+  --color-fd-card: var(--color-canvas);
+  --color-fd-card-foreground: var(--color-ink);
+  --color-fd-border: var(--color-line);
+  --color-fd-primary: var(--color-accent);
+  --color-fd-primary-foreground: var(--color-on-brand);
+  --color-fd-secondary: var(--color-subtle);
+  --color-fd-secondary-foreground: var(--color-ink);
+  --color-fd-accent: var(--color-emphasis);
+  --color-fd-accent-foreground: var(--color-ink);
+  --color-fd-ring: var(--color-line-strong);
+}
+
 body {
   background: var(--color-panel);
   color: var(--color-ink);
@@ -70,6 +94,10 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+/* The docs search opens with its only field focused, so the ring adds nothing there. */
+[role="dialog"] input:focus-visible {
+  outline: none;
 }
 @layer components {
   .panel { @apply rounded-xl border border-line bg-panel; }
