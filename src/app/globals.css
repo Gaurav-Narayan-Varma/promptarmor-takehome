@@ -156,3 +156,7 @@ select {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The docs' code blocks hold copy to paste, not code. Fumadocs colors them for a .dark class this site doesn't use. */
+#nd-page pre code, #nd-page pre code span { color: var(--color-ink); white-space: pre-wrap; }
+#nd-page pre { width: 100%; }

@@ -1,18 +1,3 @@
 {
-  "pages": [
-    "index",
-    "laws-and-policies",
-    "workspace-and-team",
-    "---Core features---",
-    "compliance-library",
-    "structured-intake",
-    "pre-screening",
-    "review-queue",
-    "review-workspace",
-    "versions",
-    "ask-ai",
-    "evals",
-    "---Reporting---",
-    "audit-log-and-insights"
-  ]
+  "pages": ["index", "quickstart"]
 }

@@ -4,19 +4,19 @@ import { LogoCarousel } from "@/components/customers";
 import { HeroPanel } from "@/components/hero-panel";
 import { SiteHeader } from "@/components/site";
 
-/** Docs page, icon, title, text. */
+/** The part of the quickstart that shows it, icon, title, text. */
 const FEATURES: [string, LucideIcon, string, string][] = [
-  ["ask-ai", Sparkles, "Ask AI", "Ask about any policy, law or submission and get an answer with links to its sources. It only sees what you’re allowed to."],
-  ["compliance-library", BookOpenText, "Compliance library", "Your policies next to the federal law they rest on, quoted word for word."],
-  ["laws-and-policies", BellRing, "Law change alerts", "The law is checked every week. When it changes, AI suggests policy updates for a reviewer to approve."],
-  ["structured-intake", FileText, "Structured intake", "One form for every product, channel and partner. Copy is checked as it’s written, so fewer drafts bounce."],
-  ["structured-intake", ImageUp, "Poster reading", "Drop in a poster and AI pulls out the text, small print included, ready to check and submit."],
-  ["pre-screening", ScanSearch, "Automated pre-screening", "Flags the exact words, cites the rule and suggests a fix. AI covers the policies that take judgement."],
-  ["review-queue", ListOrdered, "Risk-scored queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy can be approved in one pass."],
-  ["review-workspace", MessageSquareText, "Review workspace", "Copy, findings and history on one page. Confirm the issues and the feedback note is drafted for you."],
-  ["versions", GitCompareArrows, "Version comparison", "Read only what changed. Wording issues you already dismissed stay dismissed."],
-  ["audit-log-and-insights", ScrollText, "Audit log and insights", "Every decision, with who, when and which version. Export it, or see where the time goes."],
-  ["workspace-and-team", Users, "Workspace management", "Invite reviewers, internal marketers, and corporate or independent affiliates. Each role sees only the work it should, and the owner can change roles at any time."],
+  ["compliance-reviewer", Sparkles, "Ask AI", "Ask about any policy, law or submission and get an answer with links to its sources. It only sees what you’re allowed to."],
+  ["corporate-affiliate", BookOpenText, "Compliance library", "Your policies next to the federal law they rest on, quoted word for word."],
+  ["compliance-reviewer", BellRing, "Law change alerts", "The law is checked every week. When it changes, AI suggests policy updates for a reviewer to approve."],
+  ["internal-marketer", FileText, "Structured intake", "One form for every product, channel and partner. Copy is checked as it’s written, so fewer drafts bounce."],
+  ["independent-affiliate", ImageUp, "Poster reading", "Drop in a poster and AI pulls out the text, small print included, ready to check and submit."],
+  ["internal-marketer", ScanSearch, "Automated pre-screening", "Flags the exact words, cites the rule and suggests a fix. AI covers the policies that take judgement."],
+  ["compliance-reviewer", ListOrdered, "Risk-scored queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy can be approved in one pass."],
+  ["compliance-reviewer", MessageSquareText, "Review workspace", "Copy, findings and history on one page. Confirm the issues and the feedback note is drafted for you."],
+  ["compliance-reviewer", GitCompareArrows, "Version comparison", "Read only what changed. Wording issues you already dismissed stay dismissed."],
+  ["compliance-reviewer", ScrollText, "Audit log and insights", "Every decision, with who, when and which version. Export it, or see where the time goes."],
+  ["compliance-reviewer", Users, "Workspace management", "Invite reviewers, internal marketers, and corporate or independent affiliates. Each role sees only the work it should, and the owner can change roles at any time."],
 ];
 
 export default function Landing() {
@@ -42,9 +42,9 @@ export default function Landing() {
         <section id="features" className="mx-auto max-w-6xl scroll-mt-16 px-4 pt-20 pb-10 sm:px-6">
           <h2 className="font-display text-4xl sm:text-5xl">Key features</h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(([doc, Icon, title, text]) => (
+            {FEATURES.map(([part, Icon, title, text]) => (
               <li key={title} className="sm:last:col-span-2">
-                <Link href={`/docs/${doc}`} className="block h-full rounded-2xl border border-line bg-panel p-6 hover:border-line-strong">
+                <Link href={`/docs/quickstart#${part}`} className="block h-full rounded-2xl border border-line bg-panel p-6 hover:border-line-strong">
                   <Icon className="size-5 text-accent" aria-hidden />
                   <h3 className="mt-5 font-display text-lg">{title}</h3>
                   <p className="mt-2 text-[15px] leading-6 text-pretty text-muted">{text}</p>

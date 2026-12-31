@@ -29,13 +29,13 @@ The brief didn't list features. These are the eight I chose:
 7. **Evals** that measure screening on 60 ads with known answers, 25 of them real enforcement cases, using the model you choose
 8. **Ask AI**, a chat over the policies, laws and submissions that cites its sources and only sees what the person asking can open
 
-There is also an **audit log** (append-only, with CSV export) and **insights** calculated from it. Each feature has a page in the docs at `/docs`.
+There is also an **audit log** (append-only, with CSV export) and **insights** calculated from it. The docs at `/docs` have an introduction and a quickstart.
 
 ## Try it
 
 Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch. Creating an account needs the sign-up code (`SIGNUP_CODE` below) or an invite from Priya's **Team** tab.
 
-The steps below use the sample submissions, which a new database starts with. The live demo has a shorter queue of newer examples, so the titles differ there. Start with *Money With Alex poster*, which shows the AI reading an image.
+Then follow the **quickstart** at [/docs/quickstart](https://obsequio-app.vercel.app/docs/quickstart). It takes about ten minutes and walks one ad through all four kinds of user.
 
 | Email | Who |
 | --- | --- |
@@ -44,14 +44,6 @@ The steps below use the sample submissions, which a new database starts with. Th
 | `maya@clearpath.example` | Maya, internal marketer |
 | `jordan@lendfinder.example` | Jordan, corporate affiliate at LendFinder |
 | `alex@moneywithalex.example` | Alex, independent affiliate |
-
-1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
-2. In the queue, set **Priority** to **Low** and approve the clean items together.
-3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
-4. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
-5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 30 laws from their publishers. It takes about a minute.
-6. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
-7. As **Priya**, open **Team** and change what someone can do.
 
 ## Run it
 
