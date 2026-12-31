@@ -239,6 +239,13 @@ export const memberChanges = pgTable("member_changes", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+/** When each person used Ask AI, to limit it. The questions themselves aren't kept. */
+export const askLog = pgTable("ask_log", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 /** A link the owner sends to one person, which sets what they join as. */
 export const invites = pgTable("invites", {
   id: serial("id").primaryKey(),
@@ -407,6 +414,10 @@ UPDATE users SET member_type = CASE WHEN partner_id IS NOT NULL THEN 'corporate_
   WHERE role = 'submitter' AND member_type IS NULL;
 UPDATE users SET owner = true WHERE id = 'priya' AND NOT EXISTS (SELECT 1 FROM users WHERE owner);
 CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner ON users (owner) WHERE owner;
+CREATE TABLE IF NOT EXISTS ask_log (
+  id serial PRIMARY KEY, user_id text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ask_log_user ON ask_log (user_id, created_at);
 CREATE TABLE IF NOT EXISTS invites (
   id serial PRIMARY KEY, token_hash text NOT NULL UNIQUE, email text NOT NULL, role text NOT NULL, member_type text, partner_id text,
   created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,

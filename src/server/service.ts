@@ -9,7 +9,7 @@ import type { Db } from "./db";
 import { events, findings, lawReviews, laws, policies, policyVersions, posters, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
-  constructor(public status: 400 | 403 | 404 | 409 | 429, message: string) {
+  constructor(public status: 400 | 403 | 404 | 409 | 429 | 502, message: string) {
     super(message);
   }
 }

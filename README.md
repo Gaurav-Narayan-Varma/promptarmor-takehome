@@ -18,7 +18,7 @@ A person makes every decision. Automation can flag copy or change its priority, 
 
 ## Core features
 
-The brief didn't list features. These are the seven I chose:
+The brief didn't list features. These are the eight I chose:
 
 1. **Compliance library** of regulatory standards and company policies, owned and edited by the compliance team. Policies quote the official text of the law, which is fetched again every week. Everything below screens against it
 2. **Structured intake** with checks that run as you type
@@ -27,6 +27,7 @@ The brief didn't list features. These are the seven I chose:
 5. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
 6. **Versions and resubmission** with diffs and remembered dismissals
 7. **Evals** that measure screening on 60 ads with known answers, 25 of them real enforcement cases, using the model you choose
+8. **Ask AI**, a chat over the policies, laws and submissions that cites its sources and only sees what the person asking can open
 
 There is also an **audit log** (append-only, with CSV export) and **insights** calculated from it. Each feature has a page in the docs at `/docs`.
 
@@ -113,6 +114,8 @@ src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
+src/server/ask.ts      Ask AI: gathers what the person can see, asks, and turns citations into links
+src/lib/search.ts      Keyword ranking (BM25) behind Ask AI
 src/server/team.ts     Workspace members and role changes
 src/server/invites.ts  Invite links
 src/server/regulations Fetching the law, comparing it, flagging policies, and drafting suggestions
@@ -122,6 +125,7 @@ Decisions worth knowing about:
 
 - **Submitted copy is untrusted.** Affiliates have a reason to manipulate an automated reviewer. Hidden text and embedded instructions are flagged as high severity, the model receives copy as data, it can only add findings, and any quote it returns must really appear in the copy.
 - **The library is the only standard.** The AI gets the active policies that apply to a submission, and every finding must name one. Severity and citation come from the library, not the model.
+- **Ask AI searches at question time.** The library is small enough to rank in memory, so there is no separate index to go stale or to leak: it goes through the same queries as the pages, for the person asking. It matches words, not meaning. Many more laws would call for embeddings.
 - **A policy change reaches open work.** Saving one re-screens the queue in the same transaction. Confirmed findings stay, and a dismissal is reopened if that policy changed. Decided work isn't touched.
 - **Policies use plain phrases, not patterns**, so a typo can't break or stall screening. Every edit is a new version with a reason, in an append-only table.
 - **Failure means more review, not less.** If AI screening fails, the item is never low priority and the reviewer is told.

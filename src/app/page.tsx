@@ -1,4 +1,4 @@
-import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, ScanSearch, ScrollText, Users, type LucideIcon } from "lucide-react";
+import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, ScanSearch, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { LogoCarousel } from "@/components/customers";
 import { HeroPanel } from "@/components/hero-panel";
@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site";
 
 /** Docs page, icon, title, text. */
 const FEATURES: [string, LucideIcon, string, string][] = [
+  ["ask-ai", Sparkles, "Ask AI", "Ask about any policy, law or submission and get an answer with links to its sources. It only sees what you’re allowed to."],
   ["compliance-library", BookOpenText, "Compliance library", "Your policies next to the federal law they rest on, quoted word for word."],
   ["laws-and-policies", BellRing, "Law change alerts", "The law is checked every week. When it changes, AI suggests policy updates for a reviewer to approve."],
   ["structured-intake", FileText, "Structured intake", "One form for every product, channel and partner. Copy is checked as it’s written, so fewer drafts bounce."],
@@ -42,7 +43,7 @@ export default function Landing() {
           <h2 className="font-display text-4xl sm:text-5xl">Key features</h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([doc, Icon, title, text]) => (
-              <li key={title} className="lg:last:col-span-3">
+              <li key={title} className="sm:last:col-span-2">
                 <Link href={`/docs/${doc}`} className="block h-full rounded-2xl border border-line bg-panel p-6 hover:border-line-strong">
                   <Icon className="size-5 text-accent" aria-hidden />
                   <h3 className="mt-5 font-display text-lg">{title}</h3>

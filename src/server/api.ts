@@ -7,6 +7,7 @@ import { timingSafeEqual } from "node:crypto";
 import { DATASETS } from "@/lib/evals";
 import { CHECKS } from "@/lib/rules";
 import { aiEnabled } from "./ai";
+import { ask } from "./ask";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as evals from "./evals";
@@ -111,6 +112,10 @@ const startAi = async (...versionIds: number[]) => {
     await Promise.all([worker(), worker(), worker(), worker(), worker()]);
   });
 };
+
+const turn = z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1, "Ask a question.").max(12_000) });
+app.post("/ask", json(z.object({ turns: z.array(turn).min(1).max(12) }).refine(({ turns }) => turns.at(-1)!.role === "user" && turns.at(-1)!.text.length <= 2000, "Keep the question under 2,000 characters.")), async (c) =>
+  c.json(await ask(await getDb(), c.var.user, c.req.valid("json").turns)));
 
 app.get("/team", async (c) => c.json(await team(await getDb(), c.var.user)));
 app.get("/policies/active", async (c) => c.json(await svc.activePolicies(await getDb())));

@@ -1,5 +1,5 @@
 "use client";
-import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, Users, type LucideIcon } from "lucide-react";
+import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -13,6 +13,7 @@ type NavItem = [string, string, LucideIcon];
 const REVIEWER: NavItem[] = [
   ["/submissions", "Queue", Inbox],
   ["/library", "Library", BookOpenText],
+  ["/ask", "Ask AI", Sparkles],
   ["/evals", "Evals", FlaskConical],
   ["/team", "Team", Users],
 ];
@@ -25,6 +26,7 @@ const SUBMITTER: NavItem[] = [
   ["/submissions", "My submissions", Inbox],
   ["/submit", "New submission", FilePlus2],
   ["/library", "Policies and laws", BookOpenText],
+  ["/ask", "Ask AI", Sparkles],
   ["/team", "Team", Users],
 ];
 
