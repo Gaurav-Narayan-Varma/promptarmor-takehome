@@ -1,5 +1,6 @@
 import { LABELS } from "@/lib/domain";
 import type { Check, Policy, PolicySource, PolicyStatus } from "@/lib/rules";
+import { JURISDICTIONS, sourceOf, type Jurisdiction } from "@/lib/sources";
 import { Chip } from "./ui";
 
 export const SOURCE_LABEL: Record<PolicySource, string> = { regulation: "Regulatory", company: "Company" };
@@ -14,3 +15,10 @@ export function scopeText(p: Pick<Policy, "products" | "channels">) {
   const parts = [...p.products, ...p.channels].map((x) => LABELS[x]);
   return parts.length ? parts.join(", ") : "Everything";
 }
+
+/** Where the law behind a policy comes from. Company policies can rest on a law too. */
+export const jurisdictions = (p: Pick<Policy, "basis">) => [...new Set(p.basis.flatMap((b) => sourceOf(b.sourceId)?.jurisdiction ?? []))] as Jurisdiction[];
+export const typeText = (p: Pick<Policy, "basis" | "source">) => {
+  const where = jurisdictions(p).map((j) => JURISDICTIONS[j]);
+  return p.source === "regulation" && where.length ? where.join(", ") : SOURCE_LABEL[p.source];
+};

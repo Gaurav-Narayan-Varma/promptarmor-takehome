@@ -7,7 +7,7 @@ import { LiveDemo } from "@/components/live-demo";
 import { SiteFooter, SiteHeader } from "@/components/site";
 import { LaneChip } from "@/components/ui";
 import { CHANNELS, PRODUCTS, type Lane } from "@/lib/domain";
-import { STARTER } from "@/lib/rules";
+import { STARTER } from "@/lib/starter";
 
 const LANES: [string, string, Lane][] = [
   ["Holiday debt payoff listicle", "Risk 100, 7 findings", "priority"],
@@ -16,7 +16,7 @@ const LANES: [string, string, Lane][] = [
 ];
 
 const BEFORE: [string, LucideIcon, string, string][] = [
-  ["library", BookOpenText, "Compliance library", "Regulatory standards and your own policies in one place. Your team edits them, and every change is versioned and re-screens the open queue."],
+  ["library", BookOpenText, "Compliance library", "Your policies next to the federal and California law they rest on, quoted word for word. The law is checked every week, and you’re told which policies a change affects."],
   ["intake", FileText, "Structured intake", "One form for every product, channel, and partner. Copy is checked as it’s written, so fewer drafts bounce."],
   ["pre-screening", ScanSearch, "Automated pre-screening", "Policy rules flag the exact words, cite the rule, and suggest a fix. Optional AI screening applies the ones that take judgement."],
   ["queue", ListOrdered, "Risk-ranked queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy goes to a fast lane you can approve in one pass."],

@@ -1,7 +1,7 @@
 import { bigint, boolean, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { AiStatus, Channel, FindingStatus, Lane, Product, Role, Severity, Status } from "@/lib/domain";
 import type { LiveResult } from "@/lib/live-check";
-import type { Check, Policy, PolicySource, PolicyStatus, RawFinding } from "@/lib/rules";
+import type { Basis, Check, Policy, PolicySource, PolicyStatus, RawFinding } from "@/lib/rules";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -90,6 +90,9 @@ export const policies = pgTable("policies", {
   channels: jsonb("channels").$type<Channel[]>().notNull(),
   check: text("check_type").$type<Check>().notNull(),
   phrases: jsonb("phrases").$type<string[]>().notNull(),
+  basis: jsonb("basis").$type<Basis[]>().notNull().default([]),
+  /** Laws this rests on that changed since someone last checked it. Only a sync adds to it, and only a reviewer clears it. */
+  lawChanged: jsonb("law_changed").$type<string[]>().notNull().default([]),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
@@ -101,6 +104,65 @@ export const policyVersions = pgTable("policy_versions", {
   snapshot: jsonb("snapshot").$type<Policy>().notNull(),
   note: text("note").notNull(),
   actor: text("actor").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+/** The official text of each law in src/lib/sources.ts, as last fetched. */
+export const laws = pgTable("laws", {
+  id: text("id").primaryKey(),
+  text: text("text").notNull(),
+  url: text("url").notNull(),
+  amendedOn: text("amended_on"),
+  asOf: text("as_of"),
+  upcoming: text("upcoming"),
+  /** When the text was last fetched successfully. */
+  checkedAt: ts("checked_at").notNull(),
+  /** When a sync last found different words. Null if it never has. */
+  changedAt: ts("changed_at"),
+  /** Why the latest attempt failed. The text above is then the last good copy. */
+  error: text("error"),
+});
+
+/** Append-only: every wording of a law this library has held. */
+export const lawVersions = pgTable("law_versions", {
+  id: serial("id").primaryKey(),
+  lawId: text("law_id").notNull(),
+  text: text("text").notNull(),
+  amendedOn: text("amended_on"),
+  fetchedAt: ts("fetched_at").notNull(),
+});
+
+export const lawSyncs = pgTable("law_syncs", {
+  id: serial("id").primaryKey(),
+  trigger: text("trigger").$type<"weekly" | "manual">().notNull(),
+  actor: text("actor").notNull(),
+  startedAt: ts("started_at").notNull().defaultNow(),
+  finishedAt: ts("finished_at"),
+  checked: integer("checked").notNull().default(0),
+  changed: integer("changed").notNull().default(0),
+  failed: integer("failed").notNull().default(0),
+  error: text("error"),
+});
+
+/** Federal Register rules and proposals that touch the watched regulations. */
+export const lawNotices = pgTable("law_notices", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  type: text("type").notNull(),
+  url: text("url").notNull(),
+  publishedOn: text("published_on").notNull(),
+  effectiveOn: text("effective_on"),
+  cfr: text("cfr").notNull(),
+});
+
+/** Append-only: who confirmed a policy still fits after the law under it changed. */
+export const lawReviews = pgTable("law_reviews", {
+  id: serial("id").primaryKey(),
+  policyId: text("policy_id").notNull().references(() => policies.id),
+  lawIds: jsonb("law_ids").$type<string[]>().notNull(),
+  policyVersion: integer("policy_version").notNull(),
+  actor: text("actor").notNull(),
+  note: text("note").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -225,16 +287,41 @@ CREATE TABLE IF NOT EXISTS policy_versions (
   id serial PRIMARY KEY, policy_id text NOT NULL REFERENCES policies(id), version integer NOT NULL, snapshot jsonb NOT NULL,
   note text NOT NULL, actor text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (policy_id, version)
 );
+CREATE TABLE IF NOT EXISTS laws (
+  id text PRIMARY KEY, text text NOT NULL, url text NOT NULL, amended_on text, as_of text, upcoming text,
+  checked_at timestamptz NOT NULL, changed_at timestamptz, error text
+);
+CREATE TABLE IF NOT EXISTS law_versions (
+  id serial PRIMARY KEY, law_id text NOT NULL, text text NOT NULL, amended_on text, fetched_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS law_syncs (
+  id serial PRIMARY KEY, trigger text NOT NULL, actor text NOT NULL, started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
+  checked integer NOT NULL DEFAULT 0, changed integer NOT NULL DEFAULT 0, failed integer NOT NULL DEFAULT 0, error text
+);
+CREATE TABLE IF NOT EXISTS law_notices (
+  id text PRIMARY KEY, title text NOT NULL, type text NOT NULL, url text NOT NULL, published_on text NOT NULL, effective_on text, cfr text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS law_reviews (
+  id serial PRIMARY KEY, policy_id text NOT NULL REFERENCES policies(id), law_ids jsonb NOT NULL, policy_version integer NOT NULL,
+  actor text NOT NULL, note text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE policies ADD COLUMN IF NOT EXISTS basis jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE policies ADD COLUMN IF NOT EXISTS law_changed jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS library_revision integer NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS policy_version integer;
 CREATE INDEX IF NOT EXISTS submissions_status_due ON submissions (status, due_at);
 CREATE INDEX IF NOT EXISTS findings_version ON findings (version_id);
 CREATE INDEX IF NOT EXISTS events_submission ON events (submission_id);
+CREATE INDEX IF NOT EXISTS law_versions_law ON law_versions (law_id, id);
 CREATE OR REPLACE FUNCTION events_append_only() RETURNS trigger AS $$
 BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER events_no_change BEFORE UPDATE OR DELETE ON events
   FOR EACH ROW EXECUTE FUNCTION events_append_only();
 CREATE OR REPLACE TRIGGER policy_versions_no_change BEFORE UPDATE OR DELETE ON policy_versions
+  FOR EACH ROW EXECUTE FUNCTION events_append_only();
+CREATE OR REPLACE TRIGGER law_versions_no_change BEFORE UPDATE OR DELETE ON law_versions
+  FOR EACH ROW EXECUTE FUNCTION events_append_only();
+CREATE OR REPLACE TRIGGER law_reviews_no_change BEFORE UPDATE OR DELETE ON law_reviews
   FOR EACH ROW EXECUTE FUNCTION events_append_only();
 `;

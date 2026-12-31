@@ -207,7 +207,7 @@ describe("insights", () => {
 describe("compliance library", () => {
   const policy = {
     status: "active", source: "company", severity: "high", title: "No holiday pressure", requirement: "Don't tie borrowing to gift guilt.",
-    suggestion: "Describe the product.", citation: "ClearPath policy MKT-10", products: [], channels: [], check: "flag", phrases: ["gift guilt"],
+    suggestion: "Describe the product.", citation: "ClearPath policy MKT-10", products: [], channels: [], check: "flag", phrases: ["gift guilt"], basis: [],
   };
   const add = async (o = {}) => call("priya", "/policies", { policy: { ...policy, ...o } });
   const edit = (id: string, expectedVersion: number, o = {}, note = "Because") => call("priya", `/policies/${id}`, { policy: { ...policy, ...o }, expectedVersion, note });

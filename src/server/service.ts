@@ -2,10 +2,11 @@ import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { compareLive } from "@/lib/live-check";
-import { LOCKED, inScope, scan, type Policy, type RawFinding } from "@/lib/rules";
+import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
+import { quoteFound, sourceOf } from "@/lib/sources";
 import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
-import { events, findings, liveChecks, policies, policyVersions, submissions, user as users, versions } from "./schema";
+import { events, findings, lawReviews, laws, liveChecks, policies, policyVersions, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
   constructor(public status: 400 | 403 | 404 | 409, message: string) {
@@ -57,6 +58,7 @@ async function reassess(db: Db, submissionId: number) {
 
 /** Screening holds this shared while it reads the library; publishing a policy holds it alone. So nothing is screened against a library that is mid-change. */
 const LIBRARY_LOCK = 727402;
+export const lockLibrary = (tx: Db) => tx.execute(sql`select pg_advisory_xact_lock(${LIBRARY_LOCK})`);
 
 async function library(db: Db) {
   const [all, [{ revision }]] = await Promise.all([
@@ -296,7 +298,7 @@ export async function revoke(db: Db, user: User, s: Submission, reason: string) 
 export type PolicyInput = Omit<Policy, "id" | "version">;
 
 /** Re-run screening on queued work a policy change touches, so nobody approves against old rules. */
-async function rescreen(tx: Db, user: User, scopes: Policy[], title: string) {
+export async function rescreen(tx: Db, actor: string, scopes: Policy[], detail: string) {
   const lib = await library(tx);
   const queue = await tx.select().from(submissions).where(eq(submissions.status, "in_review")).orderBy(submissions.id).for("update");
   const touched: number[] = [];
@@ -305,15 +307,27 @@ async function rescreen(tx: Db, user: User, scopes: Policy[], title: string) {
     const changed = await syncFindings(tx, v.id, "rules", scan({ ...s, body: v.body }, lib.policies));
     await tx.update(versions).set(screening(lib.revision)).where(eq(versions.id, v.id));
     await reassess(tx, s.id);
-    if (changed) await log(tx, s, user.id, "rescreened", `Policy changed: ${title}`);
+    if (changed) await log(tx, s, actor, "rescreened", detail);
     touched.push(v.id);
   }
   return touched;
 }
 
+/** A quote has to be in the official text. Ones already on the policy may stay after the law moves on: the sync flags those. */
+async function checkBasis(tx: Db, next: Basis[], before: Basis[]) {
+  const added = next.filter((b) => !before.some((o) => o.sourceId === b.sourceId && o.quote === b.quote));
+  if (!added.length) return;
+  const texts = new Map((await tx.select().from(laws).where(inArray(laws.id, added.map((b) => b.sourceId)))).map((l) => [l.id, l.text]));
+  for (const b of added) {
+    const law = sourceOf(b.sourceId);
+    if (!law || !texts.has(b.sourceId)) throw new AppError(400, "Choose a law from the list.");
+    if (!quoteFound(texts.get(b.sourceId)!, b.quote)) throw new AppError(400, `That passage isn't in the official text of ${law.citation}. Copy it word for word.`);
+  }
+}
+
 export async function savePolicy(db: Db, user: User, id: string | null, input: PolicyInput, expected: number, note: string) {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(${LIBRARY_LOCK})`);
+    await lockLibrary(tx);
     let before: Policy | undefined;
     let next: Policy;
     if (id) {
@@ -329,9 +343,10 @@ export async function savePolicy(db: Db, user: User, id: string | null, input: P
       next = { ...input, id: crypto.randomUUID(), version: 1 };
       await tx.insert(policies).values(next);
     }
+    await checkBasis(tx, next.basis, before?.basis ?? []);
     await tx.insert(policyVersions).values({ policyId: next.id, version: next.version, snapshot: next, note, actor: user.id });
     const scopes = [before, next].filter((p) => p?.status === "active") as Policy[];
-    const versionIds = scopes.length ? await rescreen(tx, user, scopes, next.title) : [];
+    const versionIds = scopes.length ? await rescreen(tx, user.id, scopes, `Policy changed: ${next.title}`) : [];
     return { id: next.id, version: next.version, versionIds };
   });
 }
@@ -350,13 +365,24 @@ export async function policyDetail(db: Db, id: string) {
     .leftJoin(users, eq(users.id, policyVersions.actor))
     .where(eq(policyVersions.policyId, id))
     .orderBy(desc(policyVersions.version));
-  return { policy, history, locked: LOCKED.includes(id), aiEnabled: aiEnabled() };
+  const ids = policy.basis.map((b) => b.sourceId);
+  const [texts, reviews] = await Promise.all([
+    ids.length ? db.select().from(laws).where(inArray(laws.id, ids)) : [],
+    db.select({ ...getTableColumns(lawReviews), actorName: users.name }).from(lawReviews).leftJoin(users, eq(users.id, lawReviews.actor)).where(eq(lawReviews.policyId, id)).orderBy(desc(lawReviews.id)),
+  ]);
+  const basis = policy.basis.map((b) => {
+    const law = texts.find((l) => l.id === b.sourceId);
+    return { ...b, checkedAt: law?.checkedAt ?? null, found: !!law && quoteFound(law.text, b.quote) };
+  });
+  return { policy, basis, reviews, history, locked: LOCKED.includes(id), aiEnabled: aiEnabled() };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const { lawChanged, updatedAt, ...publicPolicy } = getTableColumns(policies);
 /** What the browser needs to check copy as it's typed. Drafts never leave the compliance team. */
 export async function activePolicies(db: Db) {
   const [checks, [{ judgement }]] = await Promise.all([
-    db.select().from(policies).where(and(eq(policies.status, "active"), ne(policies.check, "judgement"))).orderBy(policies.id),
+    db.select(publicPolicy).from(policies).where(and(eq(policies.status, "active"), ne(policies.check, "judgement"))).orderBy(policies.id),
     db.select({ judgement: sql<number>`count(*)::int` }).from(policies).where(and(eq(policies.status, "active"), eq(policies.check, "judgement"))),
   ]);
   return { policies: checks, judgement, aiEnabled: aiEnabled() };

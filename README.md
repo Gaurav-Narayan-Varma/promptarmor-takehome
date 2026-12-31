@@ -20,7 +20,7 @@ A person makes every decision. Automation can flag copy or change its lane, but 
 
 The brief didn't list features. These are the eight I chose:
 
-1. **Compliance library** of regulatory standards and company policies, owned and edited by the compliance team. Everything below screens against it
+1. **Compliance library** of regulatory standards and company policies, owned and edited by the compliance team. Policies quote the official text of the law, which is fetched again every week. Everything below screens against it
 2. **Structured intake** with checks that run as you type
 3. **Automated pre-screening**: wording checks, plus optional AI screening that applies the policies needing judgement
 4. **Risk-based queue** with due dates, assignment, and fast lane batch approval
@@ -38,7 +38,8 @@ From the landing page, choose **Try the demo** and pick a demo account. Sign out
 3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
 4. In **Live monitoring**, open *QuickCash loan offer page*, which changed after approval.
 5. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
-6. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
+6. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 56 laws from their publishers. It takes about a minute.
+7. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
 
 ## Run it
 
@@ -49,6 +50,22 @@ npm test
 ```
 
 Nothing else is needed: without `DATABASE_URL`, it uses an embedded Postgres stored in `.data/`.
+
+### Laws and regulations
+
+The library rests on 56 federal and California laws, listed in `src/lib/sources.ts`. Each policy quotes the passages it depends on, and a quote is only accepted if it appears word for word in the official text.
+
+| Law | Fetched from |
+|---|---|
+| Federal regulations (Reg Z, B, N, X, TCPA, CAN-SPAM, FTC guides) and the official Reg Z commentary | eCFR API |
+| Federal statutes (Dodd-Frank, FTC Act, TILA-related, RESPA, FCRA, Fair Housing) | US Code, House of Representatives |
+| California statutes (CFL, CCFPL, UCL, CCPA, CalFIPA) | The Legislature's official bulk download. Its website doesn't allow bots, so pages there are linked and never scraped |
+| California regulations (10 CCR, 11 CCR) | Cornell Legal Information Institute, at the crawl rate it asks for. This is a republisher, not the state |
+| New and proposed rules | Federal Register API |
+
+Vercel Cron runs the check every Monday at 09:00 UTC (`vercel.json`), and reviewers can run it from the library. When a law's words change, every policy that rests on it is flagged, with a comparison of the old and new text, until a reviewer marks it as checked. **A check never rewrites a policy.** If a publisher is down, the last good text stays and the page says so.
+
+New databases start from `src/server/regulations/snapshot.json`, the text the starter policies were written against. After rewriting starter policies, refresh it with `npm run snapshot:laws`; the tests then confirm every quote still matches. When a release changes a starter policy, databases pick it up unless someone on the team has edited that policy.
 
 ### Databases
 
@@ -65,6 +82,7 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 |---|---|
 | `DATABASE_URL` | Uses hosted Postgres. Tables and sample data are created on first run. **Needed on Vercel for data to persist** |
 | `BETTER_AUTH_SECRET` | Signs login sessions. **Required in production** (`openssl rand -base64 32`). Development has a built-in fallback |
+| `CRON_SECRET` | Lets the weekly law check run. Vercel sends it with the request. Without it, only the button works |
 | `ANTHROPIC_API_KEY` | Turns on AI screening (`claude-opus-5-6`, which requires 30-day data retention). Without it, submissions are labelled "Wording checks only", and reviewers get the judgement policies as a checklist |
 
 ## How it's built
@@ -72,12 +90,15 @@ With access to the Vercel project, run `vercel link`, then `vercel env pull .env
 Next.js (App Router), a Hono API mounted at `/api`, Better Auth, Drizzle, and Postgres.
 
 ```
-src/lib/rules.ts       Starter policies and wording checks. Pure, so the browser and server run the same ones
+src/lib/rules.ts       Wording checks. Pure, so the browser and server run the same ones
+src/lib/starter.ts     Starter policies and the passages of law they quote
+src/lib/sources.ts     Every law the library fetches
 src/lib/risk.ts        Risk score, lanes, due dates, approval gate
 src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
+src/server/regulations Fetching the law, comparing it, and flagging policies
 ```
 
 Decisions worth knowing about:
@@ -95,7 +116,10 @@ Decisions worth knowing about:
 
 - The demo accounts share a public password, shown on the login page. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
 - Email addresses aren't verified, and there is no password reset or screen for managing accounts yet.
-- The starter policies and citations are a realistic starting set, not legal advice. Compliance counsel should own them.
+- The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.
+- Federal law and California are covered. Other states aren't yet. Submissions don't record which states they run in, so California policies apply to everything.
+- Some duties can't be judged from copy: how a mortgage partner is paid (RESPA), whether a page's pixels honor opt-outs (CCPA), or whether a text list has consent (TCPA). These appear as reviewer checklist items.
+- US Code and California regulation pages don't give an amendment date, so changes there are found only by comparing the text.
 - Any reviewer can publish a policy change. A second approver may be wanted for that.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Live monitoring compares pasted text. Scheduled crawling of partner pages is the natural next step.

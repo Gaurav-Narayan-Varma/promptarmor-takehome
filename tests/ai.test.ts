@@ -8,7 +8,7 @@ vi.stubEnv("DATABASE_URL", "");
 const { getDb } = await import("@/server/db");
 const svc = await import("@/server/service");
 const { toFindings } = await import("@/server/ai");
-const { STARTER } = await import("@/lib/rules");
+const { STARTER } = await import("@/lib/starter");
 const { USERS } = await import("@/lib/domain");
 const [priya, , maya] = USERS;
 
@@ -79,5 +79,5 @@ it("takes severity and citation from the library and drops anything outside it",
   const f = (policy_id: string, quote: string | null) => ({ policy_id, quote, rationale: "r", suggestion: "s" });
   const out = toFindings([f("made-up", null), f("clear-disclosures", "not in the copy"), f("superlative", "loans")], scan, STARTER, [{ ...finding, ruleId: "superlative", quote: "loans" } as never]);
   expect(out).toHaveLength(1);
-  expect(out[0]).toMatchObject({ ruleId: "clear-disclosures", quote: null, severity: "medium", citation: "FTC Act § 5; FTC .com Disclosures guidance" });
+  expect(out[0]).toMatchObject({ ruleId: "clear-disclosures", quote: null, severity: "medium", citation: "UDAAP, 12 U.S.C. § 5531(d); Cal. Fin. Code § 22161(a)(3)" });
 });

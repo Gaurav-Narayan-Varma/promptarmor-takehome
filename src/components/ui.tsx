@@ -58,4 +58,11 @@ export function Due({ iso }: { iso: string }) {
   );
 }
 export const dateTime = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/** A bare date, like the day a rule was amended, is shown as written. A moment in time is shown in the reader's time zone. */
+export const day = (iso: string) => {
+  const bare = iso.length === 10;
+  return new Date(bare ? `${iso}T00:00:00Z` : iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", ...(bare && { timeZone: "UTC" }) });
+};
+/** The same, for dates inside a sentence. */
+export const daysIn = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, day);
 export const percent = (n: number | null) => (n === null ? "–" : `${Math.round(n * 100)}%`);

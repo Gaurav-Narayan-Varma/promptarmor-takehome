@@ -3,16 +3,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CHANNELS, LABELS, PRODUCTS, type Channel, type Product, type Severity } from "@/lib/domain";
-import { inScope, scan, type Check, type Policy, type PolicySource, type PolicyStatus } from "@/lib/rules";
+import { inScope, scan, type Basis, type Check, type Policy, type PolicySource, type PolicyStatus } from "@/lib/rules";
+import { SOURCES, sourceOf } from "@/lib/sources";
 import { api, useApi, type ListItem, type PolicyDetail } from "./client";
 import { MarkedCopy } from "./copy";
 import { SOURCE_LABEL, STATUS_LABEL } from "./policy";
 import { ReviewerOnly } from "./shell";
-import { ErrorNote, Loading, PageHead, dateTime } from "./ui";
+import { ErrorNote, Loading, PageHead, dateTime, day } from "./ui";
 
 const BLANK: Policy = {
   id: "new", version: 0, status: "active", source: "company", severity: "medium", title: "", requirement: "", suggestion: "", citation: "",
-  products: [], channels: [], check: "flag", phrases: [],
+  products: [], channels: [], check: "flag", phrases: [], basis: [],
 };
 
 export function PolicyPage({ id }: { id: string }) {
@@ -85,6 +86,8 @@ function Editor({ policy, detail, reload }: { policy: Policy; detail?: PolicyDet
             <div><label className={label} htmlFor="p-suggestion">Suggested fix</label>
               <textarea id="p-suggestion" className="field min-h-16 leading-6" required maxLength={1000} placeholder="Wording a marketer can use instead" value={p.suggestion} onChange={(e) => set({ suggestion: e.target.value })} /></div>
 
+            <LawPicker value={p.basis} onChange={(basis) => set({ basis })} />
+
             {policy.check === "built_in" ? (
               <div><p className={label}>How it’s checked</p><p className="text-sm text-muted">A built-in check finds this wording. You can change everything else about the policy. To detect different wording, add another policy.</p></div>
             ) : (
@@ -125,6 +128,7 @@ function Editor({ policy, detail, reload }: { policy: Policy; detail?: PolicyDet
           </fieldset>
         </form>
         <div className="space-y-4">
+          {detail && detail.basis.length > 0 && <Law detail={detail} reload={reload!} />}
           <Impact policy={draft} />
           {detail && <VersionList detail={detail} />}
         </div>
@@ -149,6 +153,82 @@ function Scope<T extends string>({ name, all, value, onToggle }: { name: string;
         {all.map((x) => <label key={x} className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="accent-brand" checked={value.includes(x)} onChange={() => onToggle(x)} />{LABELS[x]}</label>)}
       </div>
     </fieldset>
+  );
+}
+
+const LAWS = Object.entries(Object.groupBy(SOURCES, (s) => s.law));
+
+function LawPicker({ value, onChange }: { value: Basis[]; onChange: (v: Basis[]) => void }) {
+  const edit = (i: number, o: Partial<Basis>) => onChange(value.map((b, j) => (j === i ? { ...b, ...o } : b)));
+  return (
+    <fieldset>
+      <legend className={label}>Law it rests on</legend>
+      <p className="mb-2 text-xs text-muted">Quote the official text word for word. You’ll be told if that law changes.</p>
+      <div className="space-y-3">
+        {value.map((b, i) => (
+          <div key={i} className="space-y-2 rounded-lg border border-line p-3">
+            <div className="flex gap-2">
+              <select className="field" aria-label={`Law ${i + 1}`} required value={b.sourceId} onChange={(e) => edit(i, { sourceId: e.target.value })}>
+                <option value="" disabled>Choose a law</option>
+                {LAWS.map(([law, list]) => <optgroup key={law} label={law}>{list!.map((s) => <option key={s.id} value={s.id}>{s.citation}</option>)}</optgroup>)}
+              </select>
+              <button type="button" className="btn shrink-0" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label={`Remove law ${i + 1}`}>Remove</button>
+            </div>
+            <textarea className="field min-h-20 leading-6" aria-label={`Passage from law ${i + 1}`} required minLength={20} maxLength={2000} value={b.quote} onChange={(e) => edit(i, { quote: e.target.value })} />
+          </div>
+        ))}
+      </div>
+      {value.length < 8 && <button type="button" className="btn mt-3" onClick={() => onChange([...value, { sourceId: "", quote: "" }])}>Add a law</button>}
+    </fieldset>
+  );
+}
+
+function Law({ detail, reload }: { detail: PolicyDetail; reload: () => Promise<unknown> }) {
+  const { policy, basis } = detail;
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function confirm(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/policies/${policy.id}/confirm`, { version: policy.version, lawIds: policy.lawChanged, note });
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+  return (
+    <section className="panel p-4 text-sm">
+      <h2 className="font-semibold">What the law says</h2>
+      {policy.lawChanged.length > 0 && (
+        <form onSubmit={confirm} className="mt-3 rounded-lg bg-high-soft p-3 text-high">
+          <p>This law changed since the policy was last checked. Compare the text, then edit the policy if it no longer fits.</p>
+          <label htmlFor="p-confirm" className="mt-3 mb-1 block font-medium">What did you check?</label>
+          <input id="p-confirm" className="field text-ink" required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn mt-3" disabled={busy}>{busy ? "Saving…" : "Mark as checked"}</button>
+          {error && <p role="alert" className="mt-2">{error}</p>}
+        </form>
+      )}
+      <ul className="mt-3 space-y-4">
+        {basis.map((b, i) => (
+          <li key={i}>
+            <Link href={`/library/laws/${b.sourceId}`} className="font-medium hover:underline">{sourceOf(b.sourceId)?.citation ?? b.sourceId}</Link>
+            {policy.lawChanged.includes(b.sourceId) && <span className="ml-2 text-xs font-medium text-high">Changed</span>}
+            <blockquote className="mt-1 border-l-2 border-line-strong pl-3 leading-6 text-muted">{b.quote}</blockquote>
+            {!b.found ? <p className="mt-1 text-xs font-medium text-high">This passage is no longer in the official text.</p>
+              : b.checkedAt && <p className="mt-1 text-xs text-muted">Matches the official text, checked {day(b.checkedAt)}</p>}
+          </li>
+        ))}
+      </ul>
+      {detail.reviews.length > 0 && (
+        <ul className="mt-4 space-y-2 border-t border-line pt-3 text-xs text-muted">
+          {detail.reviews.map((r) => <li key={r.id}>{r.actorName ?? r.actor} checked this after the law changed, {dateTime(r.createdAt)}: {r.note}</li>)}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -192,7 +272,7 @@ function Impact({ policy }: { policy: Policy }) {
 
 const FIELDS: [keyof Policy, string][] = [
   ["title", "title"], ["requirement", "requirement"], ["suggestion", "suggested fix"], ["citation", "reference"], ["source", "type"], ["severity", "severity"],
-  ["status", "status"], ["products", "products"], ["channels", "channels"], ["check", "how it’s checked"], ["phrases", "phrases"],
+  ["status", "status"], ["products", "products"], ["channels", "channels"], ["check", "how it’s checked"], ["phrases", "phrases"], ["basis", "law"],
 ];
 
 function VersionList({ detail }: { detail: PolicyDetail }) {

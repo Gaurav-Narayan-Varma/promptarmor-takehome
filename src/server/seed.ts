@@ -1,10 +1,14 @@
 import { hashPassword } from "better-auth/crypto";
+import { eq, ne } from "drizzle-orm";
 import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
 import { compareLive } from "@/lib/live-check";
 import { assess, dueDate } from "@/lib/risk";
-import { STARTER, scan } from "@/lib/rules";
+import { scan, type Policy } from "@/lib/rules";
+import { STARTER } from "@/lib/starter";
 import type { Db } from "./db";
-import { account, events, findings, liveChecks, policies, policyVersions, submissions, user, versions } from "./schema";
+import snapshot from "./regulations/snapshot.json";
+import { lockLibrary, rescreen } from "./service";
+import { account, events, findings, laws, lawVersions, liveChecks, policies, policyVersions, submissions, user, versions } from "./schema";
 
 const HOUR = 3_600_000;
 
@@ -84,17 +88,45 @@ async function seedAccounts(db: Db) {
   }
 }
 
-/** Adds any starter policy the library has never had. Existing ones are never touched. */
-async function seedLibrary(db: Db) {
-  const existing = new Set((await db.select({ id: policies.id }).from(policies)).map((p) => p.id));
-  const missing = STARTER.filter((p) => !existing.has(p.id));
+/** Laws start from the copy the starter policies were written against, so the first sync shows what moved since. */
+async function seedLaws(db: Db) {
+  const existing = new Set((await db.select({ id: laws.id }).from(laws)).map((l) => l.id));
+  const missing = Object.entries(snapshot.laws).filter(([id]) => !existing.has(id));
   if (!missing.length) return;
-  await db.insert(policies).values(missing);
-  await db.insert(policyVersions).values(missing.map((p) => ({ policyId: p.id, version: 1, snapshot: p, note: "Starter library", actor: "system" })));
+  const at = new Date(snapshot.fetchedAt);
+  await db.insert(laws).values(missing.map(([id, l]) => ({ id, ...l, checkedAt: at })));
+  await db.insert(lawVersions).values(missing.map(([id, l]) => ({ lawId: id, text: l.text, amendedOn: l.amendedOn, fetchedAt: at })));
+}
+
+/** Key order differs between code and a stored snapshot, so compare field by field. */
+const FIELDS = ["status", "source", "severity", "title", "requirement", "suggestion", "citation", "products", "channels", "check", "phrases", "basis"] as const;
+const same = (a: Policy, b: Policy) =>
+  FIELDS.every((f) => (f === "basis" ? a.basis.length === b.basis.length && a.basis.every((x, i) => x.sourceId === b.basis[i].sourceId && x.quote === b.basis[i].quote) : JSON.stringify(a[f]) === JSON.stringify(b[f])));
+
+/** Adds starter policies the library lacks and updates ones nobody has edited. A policy a person has touched is theirs. */
+async function seedLibrary(root: Db) {
+  await root.transaction(async (db) => {
+    await lockLibrary(db);
+    const existing = new Map((await db.select().from(policies)).map((p) => [p.id, p]));
+    const edited = new Set((await db.select({ id: policyVersions.policyId }).from(policyVersions).where(ne(policyVersions.actor, "system"))).map((v) => v.id));
+    const missing = STARTER.filter((p) => !existing.has(p.id));
+    const outdated = STARTER.flatMap((p) => {
+      const old = existing.get(p.id);
+      return old && !edited.has(p.id) && !same(old, p) ? [{ old, next: { ...p, version: old.version + 1 } }] : [];
+    });
+    if (missing.length) await db.insert(policies).values(missing);
+    for (const { next } of outdated) await db.update(policies).set({ ...next, updatedAt: new Date() }).where(eq(policies.id, next.id));
+    const written = [...missing.map((p) => ({ p, note: "Starter library" })), ...outdated.map(({ next }) => ({ p: next, note: "Starter library updated from the official text of the law" }))];
+    if (!written.length) return;
+    await db.insert(policyVersions).values(written.map(({ p, note }) => ({ policyId: p.id, version: p.version, snapshot: p, note, actor: "system" })));
+    // Open work screened before this has to meet the new wording. A brand new database has none.
+    await rescreen(db, "system", [...missing, ...outdated.flatMap(({ old, next }) => [old, next])], "Starter policies updated");
+  });
 }
 
 export async function seed(db: Db) {
   await seedAccounts(db);
+  await seedLaws(db);
   await seedLibrary(db);
   if (await db.query.submissions.findFirst()) return;
   const now = Date.now();

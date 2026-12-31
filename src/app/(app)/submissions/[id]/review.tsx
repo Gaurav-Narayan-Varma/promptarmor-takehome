@@ -116,12 +116,15 @@ export function Review({ id }: { id: string }) {
           {canJudge && current.aiStatus !== "done" && current.aiStatus !== "pending" && s.judgement.length > 0 && (
             <section className="panel p-4">
               <h2 className="text-sm font-semibold">Check these yourself</h2>
-              <p className="mt-1 text-sm text-muted">These policies need judgement, and AI hasn’t screened this copy.</p>
+              <p className="mt-1 text-sm text-muted">These {s.judgement.length} policies need judgement, and AI hasn’t screened this copy.</p>
               <ul className="mt-3 divide-y divide-line">
                 {s.judgement.map((p) => (
-                  <li key={p.id} className="py-3 text-sm last:pb-0">
-                    <Link href={`/library/${p.id}`} className="font-medium hover:underline">{p.title}</Link>
-                    <p className="mt-1 text-muted">{p.requirement}</p>
+                  <li key={p.id} className="py-2.5 text-sm last:pb-0">
+                    <details>
+                      <summary className="cursor-pointer font-medium">{p.title}</summary>
+                      <p className="mt-1.5 text-muted">{p.requirement}</p>
+                      <Link href={`/library/${p.id}`} className="mt-1.5 inline-block text-xs text-muted underline">See policy</Link>
+                    </details>
                   </li>
                 ))}
               </ul>

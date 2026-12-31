@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import type { User } from "@/lib/domain";
 import { hardNavigate } from "./auth-client";
+import type * as sync from "@/server/regulations/sync";
 import type * as svc from "@/server/service";
 
 /** What a value looks like after a trip through JSON. */
@@ -15,6 +16,8 @@ export type MonitorItem = Result<typeof svc.monitoring>[number];
 export type Insights = Result<typeof svc.insights>;
 export type PolicyList = Result<typeof svc.listPolicies>;
 export type PolicyDetail = Result<typeof svc.policyDetail>;
+export type LawList = Result<typeof sync.listLaws>;
+export type LawDetail = Result<typeof sync.lawDetail>;
 export type ActivePolicies = Result<typeof svc.activePolicies>;
 export type AuditItem = Result<typeof svc.auditLog>[number];
 

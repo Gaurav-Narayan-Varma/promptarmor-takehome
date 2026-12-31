@@ -2,15 +2,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useApi, type PolicyList } from "@/components/client";
-import { CHECK_LABEL, PolicyStatusChip, SOURCE_LABEL, scopeText } from "@/components/policy";
-import { Loading, PageHead, SeverityChip } from "@/components/ui";
+import { LibraryTabs } from "@/components/library-tabs";
+import { CHECK_LABEL, PolicyStatusChip, jurisdictions, scopeText, typeText } from "@/components/policy";
+import { Chip, Loading, PageHead, SeverityChip } from "@/components/ui";
 import { ReviewerOnly } from "@/components/shell";
 
 export default function Page() {
   return <ReviewerOnly><Library /></ReviewerOnly>;
 }
 
-const VIEWS = { all: "All", regulation: "Regulatory", company: "Company", inactive: "Drafts and off" };
+const VIEWS = { all: "All", federal: "Federal", california: "California", company: "Company", inactive: "Drafts and off", changed: "Law changed" };
 type View = keyof typeof VIEWS;
 
 function Library() {
@@ -18,7 +19,11 @@ function Library() {
   const [view, setView] = useState<View>("all");
   const [q, setQ] = useState("");
   if (!data) return <Loading error={error} />;
-  const within = (v: View) => data.policies.filter((p) => (v === "inactive" ? p.status !== "active" : v === "all" || p.source === v));
+  const within = (v: View) => data.policies.filter((p) =>
+    v === "all" || (v === "inactive" ? p.status !== "active" : v === "changed" ? p.lawChanged.length > 0 : v === "company" ? p.source === v : p.source === "regulation" && jurisdictions(p).includes(v)));
+  const changed = within("changed").length;
+  // Hidden until there's something in it, and still shown if it empties while open.
+  const views = (Object.keys(VIEWS) as View[]).filter((v) => v !== "changed" || changed > 0 || view === v);
   const needle = q.trim().toLowerCase();
   const rows = within(view).filter((p) => !needle || `${p.title} ${p.citation} ${p.requirement}`.toLowerCase().includes(needle));
   const judgement = data.policies.filter((p) => p.status === "active" && p.check === "judgement").length;
@@ -27,6 +32,13 @@ function Library() {
       <PageHead title="Compliance library" sub="The regulatory standards and company policies every submission is screened against.">
         <Link href="/library/new" className="btn btn-primary">Add policy</Link>
       </PageHead>
+      <LibraryTabs />
+      {changed > 0 && (
+        <p className="mb-4 rounded-lg bg-high-soft px-3 py-2 text-sm text-high">
+          The law behind {changed} {changed === 1 ? "policy has" : "policies have"} changed. Check that {changed === 1 ? "it still fits" : "they still fit"}.{" "}
+          <button onClick={() => setView("changed")} className="cursor-pointer font-medium underline">Show {changed === 1 ? "it" : "them"}</button>
+        </p>
+      )}
       {!data.aiEnabled && judgement > 0 && (
         <p className="mb-4 rounded-lg bg-medium-soft px-3 py-2 text-sm text-medium">
           AI screening is off, so {judgement} {judgement === 1 ? "policy that needs" : "policies that need"} judgement can’t be checked automatically. Reviewers see them as a checklist instead.
@@ -34,7 +46,7 @@ function Library() {
       )}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-subtle p-1">
-          {(Object.keys(VIEWS) as View[]).map((v) => (
+          {views.map((v) => (
             <button key={v} aria-pressed={view === v} onClick={() => setView(v)}
               className="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink aria-pressed:shadow-xs">
               {VIEWS[v]} <span className="ml-1 font-normal tabular-nums">{within(v).length}</span>
@@ -56,11 +68,11 @@ function Library() {
                     <Link href={`/library/${p.id}`} className="font-medium after:absolute after:inset-0">{p.title}</Link>
                     <span className="mt-0.5 block text-xs text-muted">{p.citation}</span>
                   </td>
-                  <td className="td whitespace-nowrap">{SOURCE_LABEL[p.source]}</td>
+                  <td className="td">{typeText(p)}</td>
                   <td className="td">{scopeText(p)}</td>
                   <td className="td whitespace-nowrap">{CHECK_LABEL[p.check]}</td>
                   <td className="td"><SeverityChip value={p.severity} /></td>
-                  <td className="td"><PolicyStatusChip value={p.status} /></td>
+                  <td className="td"><PolicyStatusChip value={p.status} />{p.lawChanged.length > 0 && <span className="mt-1 block"><Chip className="bg-high-soft text-high">Law changed</Chip></span>}</td>
                 </tr>
               ))}
             </tbody>

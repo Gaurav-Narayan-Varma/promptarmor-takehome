@@ -3,9 +3,11 @@ import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
 import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, type User } from "@/lib/domain";
+import { timingSafeEqual } from "node:crypto";
 import { CHECKS } from "@/lib/rules";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
+import * as sync from "./regulations/sync";
 import * as svc from "./service";
 
 type Env = { Variables: { user: User } };
@@ -41,6 +43,7 @@ const policyInput = z
     channels: z.array(z.enum(CHANNELS)).max(CHANNELS.length),
     check: z.enum(CHECKS),
     phrases: z.array(z.string().trim().min(2, "Each phrase needs at least 2 characters.").max(150, "Keep each phrase under 150 characters.")).max(50, "Use up to 50 phrases."),
+    basis: z.array(z.object({ sourceId: z.string().max(60), quote: z.string().trim().min(20, "Quote at least 20 characters of the law.").max(2000, "Keep each quote under 2,000 characters.") })).max(8, "Link up to 8 passages."),
   })
   .refine((p) => p.phrases.length || (p.check !== "flag" && p.check !== "require"), "Add at least one phrase.")
   .transform((p) => (p.check === "flag" || p.check === "require" ? p : { ...p, phrases: [] }));
@@ -59,6 +62,16 @@ app.get("/health", async (c) => {
 });
 
 app.on(["GET", "POST"], "/auth/*", async (c) => (await getAuth()).handler(c.req.raw));
+
+/** Vercel calls this weekly (see vercel.json) and sends CRON_SECRET with it. */
+app.get("/cron/laws", async (c) => {
+  const [sent, secret] = [Buffer.from(c.req.header("authorization") ?? ""), Buffer.from(`Bearer ${process.env.CRON_SECRET}`)];
+  if (!process.env.CRON_SECRET || sent.length !== secret.length || !timingSafeEqual(sent, secret)) return c.json({ error: "Not allowed." }, 401);
+  const db = await getDb();
+  const { checked, changed, failed, error } = await sync.runSync(db, await sync.startSync(db, "weekly", "system"));
+  // A failing status shows up in Vercel's cron log.
+  return c.json({ checked, changed, failed, error }, error ? 500 : 200);
+});
 
 app.use("*", async (c, next) => {
   const user = await sessionUser(c.req.raw.headers);
@@ -200,6 +213,21 @@ app.post("/policies", json(z.object({ policy: policyInput })), async (c) =>
 app.post("/policies/:id", json(z.object({ policy: policyInput, expectedVersion: z.int(), note: text("the reason for this change", 500) })), async (c) => {
   const { policy, expectedVersion, note } = c.req.valid("json");
   return c.json(await save(c.var.user, c.req.param("id"), policy, expectedVersion, note));
+});
+
+app.post("/policies/:id/confirm", json(z.object({ version: z.int(), lawIds: z.array(z.string()).max(20), note: text("what you checked", 500) })), async (c) => {
+  const { version, lawIds, note } = c.req.valid("json");
+  await sync.confirmPolicy(await getDb(), c.var.user, c.req.param("id"), version, lawIds, note);
+  return c.json({ ok: true });
+});
+
+app.get("/laws", async (c) => c.json(await sync.listLaws(await getDb())));
+app.get("/laws/:id", async (c) => c.json(await sync.lawDetail(await getDb(), c.req.param("id"))));
+app.post("/laws/sync", async (c) => {
+  const db = await getDb();
+  const id = await sync.startSync(db, "manual", c.var.user.id);
+  after(() => sync.runSync(db, id));
+  return c.json({ id }, 202);
 });
 
 app.get("/monitoring", async (c) => c.json(await svc.monitoring(await getDb())));

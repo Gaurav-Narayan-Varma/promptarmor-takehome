@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { Channel, Product } from "@/lib/domain";
-import { STARTER, scan } from "@/lib/rules";
+import { scan } from "@/lib/rules";
+import { STARTER } from "@/lib/starter";
 import { MarkedCopy } from "./copy";
 import { SeverityChip } from "./ui";
 
