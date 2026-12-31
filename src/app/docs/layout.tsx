@@ -11,7 +11,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <DocsLayout
         tree={docsSource.getPageTree()}
         nav={{ title: <LogoMark />, url: "/" }}
-        links={[{ text: "Home", url: "/" }, { text: "Log in", url: "/login" }]}
         slots={{ themeSwitch: ThemeToggle }}
       >
         {children}
