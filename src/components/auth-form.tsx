@@ -68,7 +68,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {signup ? "Already have an account? " : "New here? "}
         <Link href={signup ? "/login" : "/signup"} className="font-medium text-ink underline underline-offset-4">{signup ? "Sign in" : "Create an account"}</Link>
       </p>
-      {signup && <p className="mt-6 text-center text-sm text-pretty text-muted">You’ll join the ClearPath Financial workspace as an independent affiliate. The compliance team sees what you submit, and ClearPath’s own marketers can see your name.</p>}
+      {signup && <p className="mt-6 text-center text-sm text-pretty text-muted">You’ll join the ClearPath Financial workspace as an independent affiliate. The compliance team sees what you submit, and ClearPath’s own marketers can see your name and email.</p>}
     </div>
   );
 }
