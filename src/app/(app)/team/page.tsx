@@ -2,29 +2,34 @@
 import { useState } from "react";
 import { api, useApi, useUser, type Team } from "@/components/client";
 import { Chip, ErrorNote, Loading, PageHead, day } from "@/components/ui";
-import { COMPANIES, LABELS, MEMBER_TYPES, WORKSPACE, partnerName, type MemberType } from "@/lib/domain";
+import { WORKSPACE, partnerName } from "@/lib/domain";
+import { InviteForm, PendingInvites } from "./invites";
+import { KINDS, RolePicker, type Kind } from "./role-picker";
 
 type Member = Team["members"][number];
-type Kind = "reviewer" | MemberType;
-const KINDS: Kind[] = ["reviewer", ...MEMBER_TYPES];
 const GROUPS: Record<Kind, [string, string]> = {
   reviewer: ["Compliance", "Review every submission, decide on it, and look after the library."],
   internal: ["Internal marketers", `Work for ${WORKSPACE}. They see their own submissions, and can send copy on a partner’s behalf.`],
   corporate_affiliate: ["Corporate affiliates", "Work for a partner company. They see everything from that company and nothing from any other."],
-  independent_affiliate: ["Independent affiliates", "Promote products on their own account. They see only their own submissions. New accounts start here."],
+  independent_affiliate: ["Independent affiliates", "Promote products on their own account. They see only their own submissions. People who sign up with the code start here."],
 };
 const kindOf = (m: Member): Kind => m.type ?? (m.role === "reviewer" ? "reviewer" : "independent_affiliate");
 
 export default function Page() {
   const user = useUser();
   const { data, error, mutate } = useApi<Team>("/team");
+  const [inviting, setInviting] = useState(false);
   if (!data) return <Loading error={error} />;
   const everyone = user.role === "reviewer" || user.type === "internal";
   const owner = data.members.find((m) => m.owner);
   return (
     <>
-      <PageHead title="Team" sub={`Everyone here is in the ${data.workspace} workspace. ${user.owner ? "You’re the owner, so you decide who does what." : `${owner?.name ?? "The owner"} is the owner and can change what people do.`}${everyone ? "" : user.type === "corporate_affiliate" ? " You see the owner and people from your company." : " You see only the owner and yourself."}`} />
+      <PageHead title="Team" sub={`Everyone here is in the ${data.workspace} workspace. ${user.owner ? "You’re the owner, so you decide who does what." : `${owner?.name ?? "The owner"} is the owner and can change what people do.`}${everyone ? "" : user.type === "corporate_affiliate" ? " You see the owner and people from your company." : " You see only the owner and yourself."}`}>
+        {user.owner && !inviting && <button className="btn btn-primary" onClick={() => setInviting(true)}>Invite someone</button>}
+      </PageHead>
+      {inviting && <InviteForm close={() => setInviting(false)} refresh={mutate} />}
       <div className="space-y-8">
+        {data.invites.length > 0 && <PendingInvites invites={data.invites} refresh={mutate} />}
         {KINDS.map((kind) => {
           const members = data.members.filter((m) => kindOf(m) === kind);
           if (!members.length && !everyone) return null;
@@ -89,12 +94,7 @@ function Edit({ m, close, refresh }: { m: Member; close: () => void; refresh: ()
   return (
     <form onSubmit={save} className="mt-3 space-y-3 border-t border-line pt-3">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="max-sm:w-full"><label htmlFor={`kind-${m.id}`} className="mb-1 block text-xs text-muted">Role</label>
-          <select id={`kind-${m.id}`} autoFocus className="field sm:w-auto" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>{KINDS.map((k) => <option key={k} value={k}>{LABELS[k]}</option>)}</select></div>
-        {kind === "corporate_affiliate" && (
-          <div className="max-sm:w-full"><label htmlFor={`company-${m.id}`} className="mb-1 block text-xs text-muted">Company</label>
-            <select id={`company-${m.id}`} required className="field sm:w-auto" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}><option value="">Choose a company</option>{COMPANIES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-        )}
+        <RolePicker id={m.id} autoFocus kind={kind} setKind={setKind} partnerId={partnerId} setPartnerId={setPartnerId} />
         <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
         <button type="button" className="btn" disabled={busy} onClick={close}>Cancel</button>
       </div>

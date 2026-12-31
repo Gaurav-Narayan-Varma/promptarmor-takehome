@@ -302,6 +302,17 @@ export async function assign(db: Db, user: User, s: Submission, assignee: string
   });
 }
 
+/** Takes undecided work out of the queue for good. The record of it stays in the audit log, which can't be edited. */
+export async function remove(db: Db, user: User, id: number) {
+  if (!user.owner) throw new AppError(403, "Only the workspace owner can remove a submission.");
+  await db.transaction(async (tx) => {
+    const [s] = await tx.update(submissions).set({ status: "removed" })
+      .where(and(eq(submissions.id, id), inArray(submissions.status, ["in_review", "changes_requested"]))).returning();
+    if (!s) throw new AppError(409, "Only submissions that haven't been approved or rejected can be removed.");
+    await log(tx, s, user.id, "removed");
+  });
+}
+
 export const comment = (db: Db, user: User, s: Submission, text: string) => log(db, s, user.id, "comment", text);
 
 // ---- Compliance library ----
@@ -423,7 +434,7 @@ export async function list(db: Db, user: User) {
     })
     .from(submissions)
     .innerJoin(versions, and(eq(versions.submissionId, submissions.id), eq(versions.number, submissions.currentVersion)))
-    .where(visible(user))
+    .where(and(ne(submissions.status, "removed"), visible(user)))
     .orderBy(submissions.dueAt);
   return rows.map(({ s, ...r }) => ({ ...s, ...r }));
 }
@@ -489,9 +500,10 @@ const median = (xs: number[]) => {
 /** Everything here is derived from the audit log, so the numbers can be traced to events. */
 export async function insights(db: Db, now = new Date()) {
   const [subs, evs, fs, people] = await Promise.all([
-    db.select().from(submissions),
+    db.select().from(submissions).where(ne(submissions.status, "removed")),
     db.select().from(events).orderBy(events.id),
-    db.select({ title: findings.title }).from(findings).where(inArray(findings.status, ["accepted", "open"])),
+    db.select({ title: findings.title }).from(findings).innerJoin(versions, eq(versions.id, findings.versionId)).innerJoin(submissions, eq(submissions.id, versions.submissionId))
+      .where(and(inArray(findings.status, ["accepted", "open"]), ne(submissions.status, "removed"))),
     db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, db.select({ id: events.actor }).from(events))),
   ]);
   const DAY = 86_400_000;

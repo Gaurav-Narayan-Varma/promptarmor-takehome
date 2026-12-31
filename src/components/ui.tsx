@@ -13,6 +13,7 @@ const STATUS: Record<Status, string> = {
   changes_requested: "bg-medium-soft text-medium",
   approved: "bg-ok-soft text-ok",
   rejected: "bg-high-soft text-high",
+  removed: "bg-low-soft text-low",
 };
 const PRIORITY: Record<Lane, string> = { fast: "bg-ok-soft text-ok", standard: "bg-medium-soft text-medium", priority: "bg-high-soft text-high" };
 

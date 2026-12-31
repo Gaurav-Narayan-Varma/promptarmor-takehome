@@ -12,7 +12,7 @@ import { approvalBlocker } from "@/lib/risk";
 const EVENT: Record<string, string> = {
   submitted: "submitted", resubmitted: "resubmitted", approved: "approved", rejected: "rejected",
   changes_requested: "requested changes", confirmed_finding: "confirmed a finding", dismissed_finding: "dismissed a finding",
-  reopened_finding: "reopened a finding", assigned: "assigned this to", comment: "commented",
+  reopened_finding: "reopened a finding", assigned: "assigned this to", comment: "commented", removed: "removed this from the queue",
   live_check: "checked the live copy", approval_revoked: "revoked approval",
   rescreened: "changed a policy, so this was screened again",
 };
@@ -130,11 +130,24 @@ export function Review({ id }: { id: string }) {
           {canJudge && <Decide key={current.id} s={s} busy={busy} act={act} />}
           {!reviewer && s.status === "changes_requested" && <Revise key={current.id} s={s} body={current.body} onDone={() => { setShown(null); return mutate(); }} />}
           {reviewer && s.status !== "in_review" && <NextDue id={s.id} />}
+          {user.owner && (s.status === "in_review" || s.status === "changes_requested") && <Remove busy={busy} remove={() => act(`/submissions/${s.id}/remove`, {})} />}
         </div>
         {/* After the copy in the source, so on a phone the copy comes first. */}
         <Timeline s={s} busy={busy} comment={(text) => act(`/submissions/${s.id}/comments`, { text })} />
       </div>
     </>
+  );
+}
+
+function Remove({ busy, remove }: { busy: boolean; remove: () => Promise<boolean> }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button className="btn btn-danger" onClick={() => setAsking(true)}>Remove from queue</button>;
+  return (
+    <div className="panel flex flex-wrap items-center gap-3 p-4 text-sm">
+      <p className="mr-auto">Remove this without a decision? It can’t be put back. The audit log keeps its record.</p>
+      <button autoFocus className="btn" disabled={busy} onClick={() => setAsking(false)}>Keep</button>
+      <button className="btn btn-danger" disabled={busy} onClick={remove}>Remove</button>
+    </div>
   );
 }
 

@@ -239,6 +239,22 @@ export const memberChanges = pgTable("member_changes", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+/** A link the owner sends to one person, which sets what they join as. */
+export const invites = pgTable("invites", {
+  id: serial("id").primaryKey(),
+  tokenHash: text("token_hash").notNull().unique(),
+  email: text("email").notNull(),
+  role: text("role").$type<Role>().notNull(),
+  type: text("member_type").$type<MemberType>(),
+  partnerId: text("partner_id"),
+  createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  acceptedAt: ts("accepted_at"),
+  acceptedBy: text("accepted_by"),
+  cancelledAt: ts("cancelled_at"),
+});
+
 export const session = pgTable("sessions", {
   id: text("id").primaryKey(),
   token: text("token").notNull().unique(),
@@ -391,6 +407,11 @@ UPDATE users SET member_type = CASE WHEN partner_id IS NOT NULL THEN 'corporate_
   WHERE role = 'submitter' AND member_type IS NULL;
 UPDATE users SET owner = true WHERE id = 'priya' AND NOT EXISTS (SELECT 1 FROM users WHERE owner);
 CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner ON users (owner) WHERE owner;
+CREATE TABLE IF NOT EXISTS invites (
+  id serial PRIMARY KEY, token_hash text NOT NULL UNIQUE, email text NOT NULL, role text NOT NULL, member_type text, partner_id text,
+  created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
+  accepted_at timestamptz, accepted_by text, cancelled_at timestamptz
+);
 CREATE TABLE IF NOT EXISTS member_changes (
   id serial PRIMARY KEY, user_id text NOT NULL, actor text NOT NULL, detail text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );

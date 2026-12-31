@@ -1,6 +1,7 @@
 import { desc, eq, and, inArray, or } from "drizzle-orm";
 import { WORKSPACE, partnerName, roleLabel, type MemberType, type User } from "@/lib/domain";
 import type { Db } from "./db";
+import { pendingInvites } from "./invites";
 import { events, memberChanges, submissions, user as users } from "./schema";
 import { AppError } from "./service";
 
@@ -10,15 +11,16 @@ const visible = (u: User) =>
     : or(eq(users.owner, true), eq(users.id, u.id), u.type === "corporate_affiliate" && u.partnerId ? and(eq(users.type, "corporate_affiliate"), eq(users.partnerId, u.partnerId)) : undefined);
 
 export async function team(db: Db, user: User) {
-  const [members, changes] = await Promise.all([
+  const [members, changes, invites] = await Promise.all([
     db.select({
       id: users.id, name: users.name, role: users.role, type: users.type, partnerId: users.partnerId, owner: users.owner, joinedAt: users.createdAt,
       email: users.email,
     }).from(users).where(visible(user)).orderBy(desc(users.owner), users.name),
     user.role !== "reviewer" ? [] : db.select({ id: memberChanges.id, actor: users.name, detail: memberChanges.detail, at: memberChanges.createdAt })
       .from(memberChanges).leftJoin(users, eq(users.id, memberChanges.actor)).orderBy(desc(memberChanges.id)).limit(20),
+    user.owner ? pendingInvites(db) : [],
   ]);
-  return { workspace: WORKSPACE, members, changes };
+  return { workspace: WORKSPACE, members, changes, invites };
 }
 
 export const reviewers = (db: Db) => db.select({ id: users.id, name: users.name }).from(users).where(eq(users.role, "reviewer")).orderBy(users.name);

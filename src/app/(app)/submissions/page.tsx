@@ -102,7 +102,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
           <span className="text-muted">Copy is shown in full below, so you can read before approving.{lib && !lib.aiEnabled && lib.judgement > 0 && " AI is off, so the library’s judgement policies are yours to check."}</span>
         </div>
       )}
-      <Table rows={rows} fast={fast} showStatus={status === "all"} picked={picked} toggle={(id) => setPicked((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; })} />
+      <Table rows={rows} filtered={filtered} fast={fast} showStatus={status === "all"} picked={picked} toggle={(id) => setPicked((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; })} />
     </>
   );
 }
@@ -119,8 +119,8 @@ function Pick({ label, options, value, onChange }: { label: string; options: Rec
   );
 }
 
-function Table({ rows, fast, showStatus, picked, toggle }: { rows: ListItem[]; fast: boolean; showStatus: boolean; picked: Set<number>; toggle: (id: number) => void }) {
-  if (!rows.length) return <p className="panel px-4 py-12 text-center text-sm text-muted">No submissions match.</p>;
+function Table({ rows, filtered, fast, showStatus, picked, toggle }: { rows: ListItem[]; filtered: boolean; fast: boolean; showStatus: boolean; picked: Set<number>; toggle: (id: number) => void }) {
+  if (!rows.length) return <p className="panel px-4 py-12 text-center text-sm text-muted">{filtered ? "No submissions match." : "Nothing is waiting for review."}</p>;
   return (
     <div className="panel overflow-x-auto">
       <table className="w-full min-w-[900px]">

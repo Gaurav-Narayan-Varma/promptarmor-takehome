@@ -3,7 +3,7 @@ export const CHANNELS = ["affiliate", "email", "sms", "paid_social", "search", "
 export type Product = (typeof PRODUCTS)[number];
 export type Channel = (typeof CHANNELS)[number];
 export type Severity = "high" | "medium" | "low";
-export type Status = "in_review" | "changes_requested" | "approved" | "rejected";
+export type Status = "in_review" | "changes_requested" | "approved" | "rejected" | "removed";
 /** Stored names for priority. Reviewers see them as low, medium and high. */
 export type Lane = "fast" | "standard" | "priority";
 export type FindingStatus = "open" | "accepted" | "dismissed";
@@ -24,6 +24,7 @@ export const LABELS: Record<string, string> = {
   changes_requested: "Changes requested",
   approved: "Approved",
   rejected: "Rejected",
+  removed: "Removed",
   fast: "Low",
   standard: "Medium",
   priority: "High",

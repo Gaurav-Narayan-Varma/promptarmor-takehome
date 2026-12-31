@@ -32,7 +32,9 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 
 ## Try it
 
-Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch. Creating an account needs the sign-up code (`SIGNUP_CODE` below).
+Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch. Creating an account needs the sign-up code (`SIGNUP_CODE` below) or an invite from Priya's **Team** tab.
+
+The steps below use the sample submissions, which a new database starts with. On the live demo the queue was cleared, so submit something as Maya first, then review it as Priya.
 
 | Email | Who |
 | --- | --- |
@@ -112,6 +114,7 @@ src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
 src/server/team.ts     Workspace members and role changes
+src/server/invites.ts  Invite links
 src/server/regulations Fetching the law, comparing it, flagging policies, and drafting suggestions
 ```
 
@@ -132,7 +135,7 @@ Decisions worth knowing about:
 - **State law is out of scope on purpose.** Federal law covers all three products, and one state's rules would add checks to every review without covering a national lender. A real launch needs the states. Submissions don't record where an ad runs, so that comes first, and then each state's policies apply only to its ads.
 - The demo accounts share one password, given in this README. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
 - Everyone signs up with the same code, so it can't show who invited whom. Change it in Vercel if it gets out.
-- Email addresses aren't verified, and there is no password reset. The owner can change roles, but can't invite or remove people, or hand over ownership, yet.
+- Email addresses aren't verified, and there is no password reset. The owner can invite people and change roles, but can't remove people or hand over ownership yet. Invite links have to be sent by hand, because there is no email service.
 - There is one workspace per deployment. Serving several lenders would mean scoping every table to a workspace.
 - The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.
 - Some duties can't be judged from copy: how a mortgage partner is paid (RESPA) or whether a text list has consent (TCPA). These appear as reviewer checklist items.

@@ -79,7 +79,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-medium text-on-brand">{user.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
           <div className="hidden min-w-0 flex-1 md:block">
             <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="truncate text-xs text-muted">{user.owner ? "Workspace owner" : partnerName(user.partnerId ?? null) ?? roleLabel(user)}</p>
+            <p className="truncate text-xs text-muted">{user.owner ? "Owner" : partnerName(user.partnerId ?? null) ?? roleLabel(user)}</p>
           </div>
           <ThemeToggle />
           <button onClick={signOut} aria-label="Sign out" title="Sign out" className="cursor-pointer rounded-md p-1.5 text-muted hover:bg-emphasis hover:text-ink"><LogOut className="size-4" aria-hidden /></button>

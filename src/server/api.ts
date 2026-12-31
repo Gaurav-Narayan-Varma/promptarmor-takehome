@@ -10,6 +10,7 @@ import { aiEnabled } from "./ai";
 import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as evals from "./evals";
+import { cancelInvite, createInvite } from "./invites";
 import { MAX_IMAGE, addPoster, openPoster } from "./posters";
 import * as suggest from "./regulations/suggest";
 import * as sync from "./regulations/sync";
@@ -176,7 +177,18 @@ app.post("/submissions/:id/ai", async (c) => {
 });
 
 app.get("/reviewers", async (c) => c.json(await reviewers(await getDb())));
-app.post("/team/:id", json(z.object({ kind: z.enum(["reviewer", ...MEMBER_TYPES]), partnerId: z.enum(COMPANIES.map((p) => p.id), "Choose a company from the list.").nullable() })), async (c) => {
+const memberInput = z.object({ kind: z.enum(["reviewer", ...MEMBER_TYPES]), partnerId: z.enum(COMPANIES.map((p) => p.id), "Choose a company from the list.").nullable() });
+app.post("/invites", json(memberInput.extend({ email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")) })), async (c) =>
+  c.json(await createInvite(await getDb(), c.var.user, c.req.valid("json")), 201));
+app.post("/invites/:id/cancel", async (c) => {
+  await cancelInvite(await getDb(), c.var.user, idOf(c.req.param("id")));
+  return c.json({ ok: true });
+});
+app.post("/submissions/:id/remove", async (c) => {
+  await svc.remove(await getDb(), c.var.user, idOf(c.req.param("id")));
+  return c.json({ ok: true });
+});
+app.post("/team/:id", json(memberInput), async (c) => {
   await setMember(await getDb(), c.var.user, c.req.param("id"), c.req.valid("json"));
   return c.json({ ok: true });
 });
