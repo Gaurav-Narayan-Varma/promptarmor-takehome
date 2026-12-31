@@ -1,9 +1,10 @@
 import { hashPassword } from "better-auth/crypto";
-import { eq, ne } from "drizzle-orm";
+import { eq, ne, notInArray } from "drizzle-orm";
 import { DEMO_PASSWORD, USERS, type Channel, type Product } from "@/lib/domain";
 import { assess, dueDate } from "@/lib/risk";
 import { scan, type Policy } from "@/lib/rules";
-import { STARTER } from "@/lib/starter";
+import { SOURCES } from "@/lib/sources";
+import { RETIRED, STARTER } from "@/lib/starter";
 import type { Db } from "./db";
 import snapshot from "./regulations/snapshot.json";
 import { lockLibrary, rescreen } from "./service";
@@ -113,13 +114,29 @@ async function seedLibrary(root: Db) {
       const old = existing.get(p.id);
       return old && !edited.has(p.id) && !same(old, p) ? [{ old, next: { ...p, version: old.version + 1 } }] : [];
     });
+    // Laws the library stopped covering go, along with every quote from them. law_versions keeps the text.
+    const covered = SOURCES.map((s) => s.id);
+    const updating = new Set(outdated.map(({ old }) => old.id));
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const uncovered = [...existing.values()].flatMap(({ lawChanged, updatedAt, ...old }) => {
+      const basis = old.basis.filter((b) => covered.includes(b.sourceId));
+      const off = RETIRED.includes(old.id);
+      if (updating.has(old.id) || (basis.length === old.basis.length && !(off && old.status !== "off"))) return [];
+      return [{ old, next: { ...old, basis, status: off ? ("off" as const) : old.status, version: old.version + 1 } }];
+    });
+    for (const p of existing.values()) {
+      const lawChanged = p.lawChanged.filter((id) => covered.includes(id));
+      if (lawChanged.length < p.lawChanged.length) await db.update(policies).set({ lawChanged }).where(eq(policies.id, p.id));
+    }
+    await db.delete(laws).where(notInArray(laws.id, covered));
     if (missing.length) await db.insert(policies).values(missing);
-    for (const { next } of outdated) await db.update(policies).set({ ...next, updatedAt: new Date() }).where(eq(policies.id, next.id));
-    const written = [...missing.map((p) => ({ p, note: "Starter library" })), ...outdated.map(({ next }) => ({ p: next, note: "Starter library updated from the official text of the law" }))];
+    for (const { next } of [...outdated, ...uncovered]) await db.update(policies).set({ ...next, updatedAt: new Date() }).where(eq(policies.id, next.id));
+    const written = [...missing.map((p) => ({ p, note: "Starter library" })), ...outdated.map(({ next }) => ({ p: next, note: "Starter library updated from the official text of the law" })),
+      ...uncovered.map(({ next }) => ({ p: next, note: "State law is no longer covered" }))];
     if (!written.length) return;
     await db.insert(policyVersions).values(written.map(({ p, note }) => ({ policyId: p.id, version: p.version, snapshot: p, note, actor: "system" })));
     // Open work screened before this has to meet the new wording. A brand new database has none.
-    await rescreen(db, "system", [...missing, ...outdated.flatMap(({ old, next }) => [old, next])], "Starter policies updated");
+    await rescreen(db, "system", [...missing, ...[...outdated, ...uncovered].flatMap(({ old, next }) => [old, next])], "Starter policies updated");
   });
 }
 

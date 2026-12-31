@@ -53,14 +53,12 @@ Nothing else is needed: without `DATABASE_URL`, it uses an embedded Postgres sto
 
 ### Laws and regulations
 
-The library rests on 56 federal and California laws, listed in `src/lib/sources.ts`. Each policy quotes the passages it depends on, and a quote is only accepted if it appears word for word in the official text.
+The library rests on 30 federal laws, listed in `src/lib/sources.ts`. Each policy quotes the passages it depends on, and a quote is only accepted if it appears word for word in the official text.
 
 | Law | Fetched from |
 |---|---|
 | Federal regulations (Reg Z, B, N, X, TCPA, CAN-SPAM, FTC guides) and the official Reg Z commentary | eCFR API |
 | Federal statutes (Dodd-Frank, FTC Act, CAN-SPAM, TCPA, RESPA, FCRA, Fair Housing) | US Code, House of Representatives |
-| California statutes (CFL, CCFPL, UCL, CCPA, CalFIPA) | The Legislature's official bulk download. Its website doesn't allow bots, so pages there are linked and never scraped |
-| California regulations (10 CCR, 11 CCR) | Cornell Legal Information Institute, at the crawl rate it asks for. This is a republisher, not the state |
 | New and proposed rules | Federal Register API |
 
 Vercel Cron runs the check every Monday at 09:00 UTC (`vercel.json`), and reviewers can run it from the library. When a law's words change, every policy that rests on it is flagged, with a comparison of the old and new text, until a reviewer marks it as checked. **A check never rewrites a policy.** If a publisher is down, the last good text stays and the page says so.
@@ -120,15 +118,15 @@ Decisions worth knowing about:
 
 ## Assumptions and limits
 
+- **State law is out of scope on purpose.** Federal law covers all three products, and one state's rules would add checks to every review without covering a national lender. A real launch needs the states. Submissions don't record where an ad runs, so that comes first, and then each state's policies apply only to its ads.
 - The demo accounts share a public password, shown on the login page. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
 - Email addresses aren't verified, and there is no password reset or screen for managing accounts yet.
 - The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.
-- Federal law and California are covered. Other states aren't yet. Submissions don't record which states they run in, so California policies apply to everything.
-- Some duties can't be judged from copy: how a mortgage partner is paid (RESPA), whether a page's pixels honor opt-outs (CCPA), or whether a text list has consent (TCPA). These appear as reviewer checklist items.
-- US Code and California regulation pages don't give an amendment date, so changes there are found only by comparing the text.
+- Some duties can't be judged from copy: how a mortgage partner is paid (RESPA) or whether a text list has consent (TCPA). These appear as reviewer checklist items.
+- US Code pages don't give an amendment date, so changes there are found only by comparing the text.
 - Any reviewer can publish a policy change. A second approver may be wanted for that.
 - The Evals tab has 30 violations and 30 compliant ads. 19 violations quote real ads from official documents, 6 are real cases in our wording, and 5 are written from the rules. Some cases are allegations, not rulings, and each says which. The compliant ads are our own and need a compliance professional to confirm them.
-- With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. With Claude Opus 5.6 it caught 23 of 30 and passed 24 of 30, in a single run on December 30, 2026. The AI can answer differently each time.
+- With wording checks alone, the starter library catches 4 of the 30 violations and passes 24 of the 30 compliant ads. With Claude Opus 5.6 it caught 23 of 30 and passed 24 of 30, in a single run on December 30, 2026, before state law was removed from the library. The AI can answer differently each time.
 - Reviews cover text. Images, video, and PDFs can be linked but aren't scanned.
 - Nothing checks what a partner publishes after approval, and an approval can't be withdrawn in the app yet.
 - Due dates use clock hours, not business hours.

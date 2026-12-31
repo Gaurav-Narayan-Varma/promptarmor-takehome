@@ -1,13 +1,11 @@
-export const JURISDICTIONS = { federal: "Federal", california: "California" };
+export const JURISDICTIONS = { federal: "Federal" };
 export type Jurisdiction = keyof typeof JURISDICTIONS;
 
 export type Locator =
   | { from: "ecfr"; title: number; part: number; section: string }
   /** The official commentary on one section, cut out of a part's Supplement I. */
   | { from: "commentary"; title: number; part: number; section: string }
-  | { from: "uscode"; title: number; section: string }
-  | { from: "ca-code"; code: string; section: string }
-  | { from: "ca-regs"; title: number; section: string };
+  | { from: "uscode"; title: number; section: string };
 
 export interface Source {
   id: string;
@@ -25,15 +23,10 @@ const cfr = (law: string, title: number, ...sections: string[]): Source[] =>
   }));
 const usc = (law: string, title: number, ...sections: string[]): Source[] =>
   sections.map((section) => ({ id: `usc-${title}-${section}`, jurisdiction: "federal", law, citation: `${title} U.S.C. § ${section}`, locator: { from: "uscode", title, section } }));
-const CODES: Record<string, string> = { FIN: "Cal. Fin. Code", BPC: "Cal. Bus. & Prof. Code", CIV: "Cal. Civ. Code" };
-const cal = (law: string, code: string, ...sections: string[]): Source[] =>
-  sections.map((section) => ({ id: `ca-${code.toLowerCase()}-${section}`, jurisdiction: "california", law, citation: `${CODES[code]} § ${section}`, locator: { from: "ca-code", code, section } }));
-const ccr = (law: string, title: number, ...sections: string[]): Source[] =>
-  sections.map((section) => ({ id: `ccr-${title}-${section}`, jurisdiction: "california", law, citation: `${title} CCR § ${section}`, locator: { from: "ca-regs", title, section } }));
 
 const REG_Z = "TILA and CARD Act (Regulation Z)";
 
-/** Every law the library is built on. Adding a line here is enough for the next sync to fetch it. */
+/** Every law the library is built on. Federal only: state law is out of scope for now. Adding a line here is enough for the next sync to fetch it. */
 export const SOURCES: Source[] = [
   ...usc("UDAAP (Dodd-Frank and FTC Act)", 12, "5531", "5536"),
   ...usc("UDAAP (Dodd-Frank and FTC Act)", 15, "45"),
@@ -54,15 +47,6 @@ export const SOURCES: Source[] = [
   ...usc("RESPA (Regulation X)", 12, "2607"),
   ...cfr("RESPA (Regulation X)", 12, "1024.14", "1024.15"),
   ...cfr("SAFE Act (mortgage licensing)", 12, "1007.105", "1008.103"),
-  ...cal("California Financing Law", "FIN", "22100", "22157", "22161", "22162", "22163", "22164", "22165", "22166", "22602"),
-  ...ccr("California Financing Law", 10, "1550", "1552"),
-  ...cal("California Consumer Financial Protection Law", "FIN", "90003"),
-  ...cal("California unfair competition and false advertising", "BPC", "17200", "17500", "17529.5"),
-  ...cal("California mortgage advertising", "BPC", "10235", "10235.5", "10236.4"),
-  ...ccr("California mortgage advertising", 10, "2848"),
-  ...cal("CCPA and CPRA", "CIV", "1798.100", "1798.120", "1798.135", "1798.145"),
-  ...ccr("CCPA and CPRA", 11, "7025"),
-  ...cal("CalFIPA (financial privacy)", "FIN", "4052.5", "4053"),
 ];
 
 /** Parts watched in the Federal Register for rules that are proposed or not yet in effect. */

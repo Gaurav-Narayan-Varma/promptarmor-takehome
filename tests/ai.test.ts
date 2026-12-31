@@ -79,5 +79,5 @@ it("takes severity and citation from the library and drops anything outside it",
   const f = (policy_id: string, quote: string | null) => ({ policy_id, quote, rationale: "r", suggestion: "s" });
   const out = toFindings([f("made-up", null), f("clear-disclosures", "not in the copy"), f("superlative", "loans")], scan, STARTER, [{ ...finding, ruleId: "superlative", quote: "loans" } as never]);
   expect(out).toHaveLength(1);
-  expect(out[0]).toMatchObject({ ruleId: "clear-disclosures", quote: null, severity: "medium", citation: "UDAAP, 12 U.S.C. § 5531(d); Cal. Fin. Code § 22161(a)(3)" });
+  expect(out[0]).toMatchObject({ ruleId: "clear-disclosures", quote: null, severity: "medium", citation: "UDAAP, 12 U.S.C. § 5531(d)" });
 });

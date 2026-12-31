@@ -87,11 +87,6 @@ const DETECTORS: Record<string, Detector> = {
   },
   "mortgage-payment-costs": { match: PAYMENT, unless: /\btax(?:es)?\b[^.]*\binsurance\b|\binsurance\b[^.]*\btax(?:es)?\b/i },
   "mortgage-counselor": { match: /\b(?:(?:home )?loan|mortgage|lending|home|refinance) counsell?ors?\b/gi },
-  "ca-low-doc": {
-    match: /\b(?:(?:low|no)[- ]doc(?:umentation)?|no[- ]income|stated[- ](?:income|asset)|no[- ]ratio)\b/gi,
-    unless: /\bhigher\b[^.]*\b(?:rates?|points|fees)\b/i,
-  },
-  "ca-state-supervision": { match: /\b(?:regulated|supervised|approved|endorsed|overseen|backed) by (?:the )?(?:state(?: of california)?|california|DFPI|(?:california )?department of (?:financial protection|real estate|business oversight))\b/gi },
   "intro-apr": {
     match: /\b0% (?:intro(?:ductory)? )?(?:APR|interest)\b/gi,
     unless: /\b(?:after that|thereafter|then)\b[^.]{0,80}\d+(?:\.\d+)?%/i,

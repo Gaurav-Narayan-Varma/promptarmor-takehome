@@ -16,7 +16,7 @@ const EXAMPLES: [string, string, Lane][] = [
 ];
 
 const BEFORE: [string, LucideIcon, string, string][] = [
-  ["library", BookOpenText, "Compliance library", "Your policies next to the federal and California law they rest on, quoted word for word. The law is checked every week, and you’re told which policies a change affects."],
+  ["library", BookOpenText, "Compliance library", "Your policies next to the federal law they rest on, quoted word for word. The law is checked every week, and you’re told which policies a change affects."],
   ["intake", FileText, "Structured intake", "One form for every product, channel, and partner. Copy is checked as it’s written, so fewer drafts bounce."],
   ["pre-screening", ScanSearch, "Automated pre-screening", "Policy rules flag the exact words, cite the rule, and suggest a fix. Optional AI screening applies the ones that take judgement."],
   ["queue", ListOrdered, "Risk-ranked queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy is marked low priority, so you can approve it in one pass."],

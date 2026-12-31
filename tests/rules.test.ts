@@ -22,8 +22,6 @@ describe("policy rules", () => {
     ["Get free money", {}, "free-money"],
     ["Pay $1,900/mo at 6.5% APR", { product: "mortgage_prequal" }, "mortgage-payment-costs"],
     ["Talk to a loan counselor", { product: "mortgage_prequal" }, "mortgage-counselor"],
-    ["No-doc loans", { product: "mortgage_prequal" }, "ca-low-doc"],
-    ["Regulated by the DFPI", {}, "ca-state-supervision"],
     ["0% APR for 15 months", { product: "credit_card" }, "intro-label"],
     ["19.99% variable APR", { product: "credit_card" }, "card-trigger"],
     ["A fixed rate card", { product: "credit_card" }, "card-fixed-rate"],
@@ -70,9 +68,9 @@ describe("starter library", () => {
     if (p.check === "built_in") expect(hasDetector(p.id)).toBe(true);
   });
   it("never rests a policy on a mortgage-only rule unless it is limited to mortgages", () => {
-    const only = /Regulation N|RESPA|SAFE Act|Fair Housing|mortgage advertising/;
+    const only = /Regulation N|RESPA|SAFE Act|Fair Housing/;
     for (const p of STARTER) if (p.source === "regulation" && p.basis.some((b) => only.test(sourceOf(b.sourceId)!.law)))
-      expect(p.id === "ca-ad-records" || p.products.join() === "mortgage_prequal", p.id).toBe(true);
+      expect(p.products.join() === "mortgage_prequal", p.id).toBe(true);
   });
   it("starts with every law in the catalog, and unique ids", () => {
     expect(Object.keys(laws).sort()).toEqual(SOURCES.map((s) => s.id).sort());

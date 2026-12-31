@@ -5,7 +5,6 @@ import { api, useApi, type LawList } from "@/components/client";
 import { LibraryTabs } from "@/components/library-tabs";
 import { ReviewerOnly } from "@/components/shell";
 import { Chip, ErrorNote, Loading, PageHead, dateTime, day, daysIn } from "@/components/ui";
-import { JURISDICTIONS, type Jurisdiction } from "@/lib/sources";
 
 export default function Page() {
   return <ReviewerOnly><Laws /></ReviewerOnly>;
@@ -17,7 +16,6 @@ type Law = LawList["laws"][number];
 
 function Laws() {
   const { data, error, mutate } = useApi<LawList>("/laws", { refreshInterval: (d) => (d?.running ? 3000 : 0) });
-  const [where, setWhere] = useState<Jurisdiction | "all">("all");
   const [q, setQ] = useState("");
   const [problem, setProblem] = useState("");
   const [starting, setStarting] = useState(false);
@@ -35,7 +33,7 @@ function Laws() {
     setStarting(false);
   }
   const needle = q.trim().toLowerCase();
-  const rows = data.laws.filter((l) => (where === "all" || l.jurisdiction === where) && (!needle || `${l.law} ${l.citation}`.toLowerCase().includes(needle)));
+  const rows = data.laws.filter((l) => !needle || `${l.law} ${l.citation}`.toLowerCase().includes(needle));
   const groups = Object.entries(Object.groupBy(rows, (l) => l.law));
   const busy = data.running || starting;
   return (
@@ -53,16 +51,9 @@ function Laws() {
           </p>
         )}
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-subtle p-1">
-          {(["all", "federal", "california"] as const).map((v) => (
-            <button key={v} aria-pressed={where === v} onClick={() => setWhere(v)}
-              className="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink aria-pressed:shadow-xs">
-              {v === "all" ? "All" : JURISDICTIONS[v]} <span className="ml-1 font-normal tabular-nums">{data.laws.filter((l) => v === "all" || l.jurisdiction === v).length}</span>
-            </button>
-          ))}
-        </div>
-        <input className="field ml-auto max-w-64" type="search" placeholder="Search laws" aria-label="Search laws" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted">{rows.length} federal {rows.length === 1 ? "law" : "laws"}</p>
+        <input className="field max-w-64" type="search" placeholder="Search laws" aria-label="Search laws" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {!rows.length ? <p className="panel px-4 py-12 text-center text-sm text-muted">No laws here.</p> : (
         <div className="panel overflow-x-auto">

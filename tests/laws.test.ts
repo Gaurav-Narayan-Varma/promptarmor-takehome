@@ -18,7 +18,7 @@ const { getDb } = await import("@/server/db");
 const { seed } = await import("@/server/seed");
 const schema = await import("@/server/schema");
 const { eq, sql } = await import("drizzle-orm");
-const { commentaryOn, cornell, inForce, plain, uscode } = await import("@/server/regulations/fetch");
+const { commentaryOn, plain, uscode } = await import("@/server/regulations/fetch");
 
 const cookies = new Map<string, string>();
 const call = async (user: string | null, path: string, body?: unknown, headers = {}) => {
@@ -197,7 +197,7 @@ describe("upgrading an existing library", () => {
     // As if an earlier release had shipped different wording.
     await db.update(schema.policies).set({ citation: "Old citation", basis: [] }).where(eq(schema.policies.id, "superlative"));
     await seed(db);
-    expect((await policy("superlative")).policy).toMatchObject({ version: 2, citation: expect.stringContaining("17500") });
+    expect((await policy("superlative")).policy).toMatchObject({ version: 2, citation: expect.stringContaining("FTC Act") });
     expect((await policy("pressure")).policy).toMatchObject({ version: 2, title: "Ours now" });
     const found = (await call("priya", `/submissions/${id}`)).json.versions[0].findings;
     expect(found.find((f: { ruleId: string }) => f.ruleId === "superlative").policyVersion).toBe(2);
@@ -209,6 +209,33 @@ describe("upgrading an existing library", () => {
     await db.update(schema.policies).set({ version: 2 }).where(eq(schema.policies.id, "superlative"));
     await seed(db); // and it settles
     expect((await policy("superlative")).policy.version).toBe(2);
+  });
+
+  it("removes laws it no longer covers, retires what rested only on them, and keeps the history", async () => {
+    const db = await getDb();
+    const old = { sourceId: "ca-fin-22161", quote: "refers to the supervision of the business by the state" };
+    await db.insert(schema.laws).values({ id: old.sourceId, ...LAWS["usc-15-45"], checkedAt: new Date() });
+    const [like] = await db.select().from(schema.policies).where(eq(schema.policies.id, "email-honest"));
+    const retired = { ...like, id: "ca-state-supervision", version: 1, basis: [old], channels: [], lawChanged: [old.sourceId] };
+    await db.insert(schema.policies).values(retired);
+    await db.insert(schema.policyVersions).values({ policyId: retired.id, version: 1, snapshot: retired, note: "Starter library", actor: "system" });
+    // Someone's own wording survives, without the quote.
+    const { policy: tone } = await policy("respectful-tone");
+    expect((await call("priya", "/policies/respectful-tone", { policy: { ...tone, title: "Our tone" }, expectedVersion: tone.version, note: "Ours" })).status).toBe(200);
+    await db.update(schema.policies).set({ basis: [old, { sourceId: "usc-15-45", quote: "unfair or deceptive acts" }], lawChanged: [old.sourceId, "usc-15-45"] }).where(eq(schema.policies.id, "respectful-tone"));
+
+    await seed(db);
+    const after = async () => ({ gone: await policy(retired.id), kept: (await policy("respectful-tone")).policy });
+    const { gone, kept } = await after();
+    expect(gone.policy).toMatchObject({ status: "off", basis: [], lawChanged: [], version: 2 });
+    expect(gone.history).toHaveLength(2);
+    expect(kept).toMatchObject({ title: "Our tone", status: "active", basis: [{ sourceId: "usc-15-45" }], lawChanged: ["usc-15-45"], version: tone.version + 2 });
+    expect((await call("priya", "/laws/ca-fin-22161")).status).toBe(404);
+    expect((await call("priya", "/policies")).json.policies.map((p: { id: string }) => p.id)).not.toContain(retired.id);
+    const revive = await call("priya", `/policies/${retired.id}`, { policy: { ...gone.policy, status: "active" }, expectedVersion: 2, note: "Back on" });
+    expect(revive.status).toBe(403);
+    await seed(db); // and it settles
+    expect(await after()).toEqual({ gone, kept });
   });
 });
 
@@ -224,13 +251,5 @@ describe("reading the publishers", () => {
   });
   it("fails loudly when a page changes layout", () => {
     expect(() => uscode("<html>Sorry</html>", "u")).toThrow("layout");
-    expect(() => cornell("<html>Sorry</html>")).toThrow("layout");
-  });
-  it("picks the California version in force and names the next one", () => {
-    const row = (effective: string, history: string, file: string) => ({ effective, history, file });
-    const rows = [row("2027-01-01", "Operative January 1, 2028, by its own provisions. (AB 2116)", "new"), row("2019-01-01", "", "old")];
-    const r = inForce(rows, "2027-06-01");
-    expect([r.now.file, r.amendedOn, r.upcoming]).toEqual(["old", "2019-01-01", "A new version (AB 2116) takes effect on 2028-01-01."]);
-    expect(inForce(rows, "2028-01-01").now.file).toBe("new");
   });
 });

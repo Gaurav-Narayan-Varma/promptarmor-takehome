@@ -1,8 +1,9 @@
-import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
 import { quoteFound, sourceOf } from "@/lib/sources";
+import { RETIRED } from "@/lib/starter";
 import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
 import { events, findings, lawReviews, laws, policies, policyVersions, submissions, user as users, versions } from "./schema";
@@ -312,6 +313,7 @@ export async function savePolicy(db: Db, user: User, id: string | null, input: P
       before = await tx.query.policies.findFirst({ where: eq(policies.id, id) });
       if (!before) throw new AppError(404, "Policy not found.");
       if (LOCKED.includes(id)) throw new AppError(403, "This policy protects the screening itself, so it can't be changed.");
+      if (RETIRED.includes(id)) throw new AppError(403, "This policy rests on state law, which the library no longer covers.");
       if (before.version !== expected) throw new AppError(409, "Someone else changed this policy. Refresh to see the latest.");
       if ((before.check === "built_in") !== (input.check === "built_in")) throw new AppError(400, "A built-in check can't be swapped. Turn this policy off and add a new one.");
       next = { ...input, id, version: expected + 1 };
@@ -330,7 +332,7 @@ export async function savePolicy(db: Db, user: User, id: string | null, input: P
 }
 
 export const listPolicies = async (db: Db) => ({
-  policies: await db.select().from(policies).orderBy(policies.title),
+  policies: await db.select().from(policies).where(notInArray(policies.id, RETIRED)).orderBy(policies.title),
   aiEnabled: aiEnabled(),
 });
 

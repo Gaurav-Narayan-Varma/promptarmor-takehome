@@ -1,4 +1,3 @@
-import { inflateRawSync } from "node:zlib";
 import type { Locator, Source } from "@/lib/sources";
 
 export interface Fetched {
@@ -26,7 +25,6 @@ async function get(url: string, headers: Record<string, string> = {}, tries = 5)
   }
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", sect: "§", mdash: "—", ndash: "–", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’" };
 /** Markup to plain text, one paragraph per line. Stored and shown only as text. */
@@ -91,108 +89,6 @@ export function uscode(html: string, url: string): Fetched {
   return { text: plain(html.slice(start, end)), url, amendedOn: null, asOf: current, upcoming };
 }
 
-// ---- California statutes: the Legislature's bulk download ----
-
-const CA = "https://downloads.leginfo.legislature.ca.gov/";
-
-interface Entry { offset: number; size: number }
-/** Reads single files out of a large remote zip, so a sync moves about 25 MB instead of the whole archive. */
-async function remoteZip(url: string) {
-  const range = async (from: number, to: number) => {
-    const r = await get(url, { range: `bytes=${from}-${to}` });
-    if (r.status !== 206) throw new Error("The California download no longer supports partial reads");
-    return { body: Buffer.from(await r.arrayBuffer()), total: Number(r.headers.get("content-range")?.split("/")[1]) };
-  };
-  const { total } = await range(0, 0);
-  const tail = (await range(Math.max(0, total - 70_000), total - 1)).body;
-  // This archive has more files than the original zip format can count, so prefer the zip64 record.
-  const z64 = tail.lastIndexOf(Buffer.from("PK\x06\x06", "latin1"));
-  const end = tail.lastIndexOf(Buffer.from("PK\x05\x06", "latin1"));
-  if (end < 0) throw new Error("The California download isn't a readable zip");
-  const [size, start] = z64 >= 0 ? [Number(tail.readBigUInt64LE(z64 + 40)), Number(tail.readBigUInt64LE(z64 + 48))] : [tail.readUInt32LE(end + 12), tail.readUInt32LE(end + 16)];
-  const dir = (await range(start, start + size - 1)).body;
-  const entries = new Map<string, Entry>();
-  for (let p = 0; p + 46 <= dir.length && dir.readUInt32LE(p) === 0x02014b50; ) {
-    const [name, extra, note] = [dir.readUInt16LE(p + 28), dir.readUInt16LE(p + 30), dir.readUInt16LE(p + 32)];
-    entries.set(dir.toString("latin1", p + 46, p + 46 + name), { size: dir.readUInt32LE(p + 20), offset: dir.readUInt32LE(p + 42) });
-    p += 46 + name + extra + note;
-  }
-  return async (name: string) => {
-    const e = entries.get(name);
-    if (!e) throw new Error(`${name} is missing from the California download`);
-    const head = (await range(e.offset, e.offset + 29)).body;
-    const at = e.offset + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
-    const data = (await range(at, at + e.size - 1)).body;
-    return head.readUInt16LE(8) === 0 ? data : inflateRawSync(data);
-  };
-}
-
-export interface CaRow { effective: string | null; history: string; file: string }
-const MONTHS = "January February March April May June July August September October November December".split(" ");
-const date = (s: string) => {
-  const m = s.match(/(\w+) (\d{1,2}), (\d{4})/);
-  return m && MONTHS.includes(m[1]) ? `${m[3]}-${String(MONTHS.indexOf(m[1]) + 1).padStart(2, "0")}-${m[2].padStart(2, "0")}` : null;
-};
-/** When a version starts applying. Many are "effective" well before they are "operative". */
-const startsOn = (r: CaRow) => {
-  const operative = date(r.history.match(/[Oo]perative (\w+ \d{1,2}, \d{4})/)?.[1] ?? "");
-  return [r.effective ?? "", operative ?? ""].sort().at(-1)!;
-};
-/** A section can have several versions on file. Pick the one in force, and name the next one. */
-export function inForce(rows: CaRow[], today: string) {
-  const sorted = [...rows].sort((a, b) => startsOn(a).localeCompare(startsOn(b)));
-  const now = sorted.filter((r) => startsOn(r) <= today).at(-1) ?? sorted[0];
-  const next = sorted.find((r) => startsOn(r) > today && r !== now);
-  const bill = next?.history.match(/\((\w+ \d+)\)/)?.[1];
-  return { now, amendedOn: startsOn(now) || null, upcoming: next ? `A new version${bill ? ` (${bill})` : ""} takes effect on ${startsOn(next)}.` : null };
-}
-
-async function california(ls: Source[]): Promise<Outcome[]> {
-  const listing = await (await get(CA)).text();
-  const latest = [...listing.matchAll(/href="pubinfo_(\d{4})\.zip"/g)].map((m) => m[1]).sort().at(-1);
-  if (!latest) throw new Error("The California download page has changed layout");
-  const asOf = listing.match(new RegExp(`pubinfo_${latest}\\.zip</a>[\\s\\S]{0,80}?(\\d{4}-\\d\\d-\\d\\d)`))?.[1] ?? null;
-  const read = await remoteZip(`${CA}pubinfo_${latest}.zip`);
-
-  const wanted = new Map(ls.map((s) => { const l = s.locator as Of<"ca-code">; return [`${l.code} ${l.section}`, [] as CaRow[]]; }));
-  const table = await read("LAW_SECTION_TBL.dat");
-  for (let from = 0, to; from < table.length; from = to + 1) {
-    to = table.indexOf(10, from);
-    if (to < 0) to = table.length;
-    const c = table.toString("utf8", from, to).split("\t").map((x) => (x === "NULL" ? "" : x.replace(/^`|`$/g, "")));
-    if (c[15] === "Y") wanted.get(`${c[1]} ${c[2]?.replace(/\.$/, "")}`)?.push({ effective: c[6]?.slice(0, 10) || null, history: c[13], file: c[14] });
-  }
-  return pool(ls, 6, async (source) => {
-    const l = source.locator as Of<"ca-code">;
-    const rows = wanted.get(`${l.code} ${l.section}`)!;
-    if (!rows.length) throw new Error("This section is no longer in the California codes");
-    const { now, amendedOn, upcoming } = inForce(rows, iso(new Date()));
-    return {
-      text: plain((await read(now.file)).toString("utf8")), amendedOn, asOf, upcoming,
-      url: `https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=${l.code}&sectionNum=${l.section}`,
-    };
-  });
-}
-
-// ---- California regulations: Cornell's Legal Information Institute ----
-
-export function cornell(html: string) {
-  const start = html.indexOf('<div class="statereg-text">');
-  const end = html.indexOf('<div class="statereg-notes">');
-  if (start < 0 || end < start) throw new Error("The Cornell page has changed layout");
-  return plain(html.slice(start, end));
-}
-async function californiaRegs(ls: Source[]): Promise<Outcome[]> {
-  const out: Outcome[] = [];
-  for (const source of ls) {
-    if (out.length) await sleep(10_000); // the crawl delay their robots.txt asks for
-    const l = source.locator as Of<"ca-regs">;
-    const url = `https://www.law.cornell.edu/regulations/california/${l.title}-CCR-${l.section}`;
-    out.push(await attempt(source, async () => ({ text: cornell(await (await get(url)).text()), url, amendedOn: null, asOf: null, upcoming: null })));
-  }
-  return out;
-}
-
 // ---- Running them ----
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Unknown error");
@@ -236,8 +132,6 @@ export async function fetchAll(sources: Source[]): Promise<Outcome[]> {
       const url = `https://uscode.house.gov/us/usc/t${l.title}/s${l.section}`;
       return uscode(await (await get(url)).text(), url);
     })),
-    group(of("ca-code"), () => california(of("ca-code"))),
-    group(of("ca-regs"), () => californiaRegs(of("ca-regs"))),
   ]);
   return results.flat();
 }

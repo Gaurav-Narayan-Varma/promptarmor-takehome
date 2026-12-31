@@ -23,9 +23,8 @@ const CARD: Product[] = ["credit_card"];
 // ---- Passages several policies rest on ----
 const UDAAP = from("usc-12-5536", "to engage in any unfair, deceptive, or abusive act or practice");
 const FTC_ACT = from("usc-15-45", "unfair or deceptive acts or practices in or affecting commerce, are hereby declared unlawful.");
-const CCFPL = from("ca-fin-90003", "Engage, have engaged, or propose to engage in any unlawful, unfair, deceptive, or abusive act or practice with respect to consumer financial products or services.");
-const DECEPTION = [UDAAP, FTC_ACT, CCFPL];
-const DECEPTION_CITE = "UDAAP, 12 U.S.C. § 5536; FTC Act § 5; CCFPL, Cal. Fin. Code § 90003";
+const DECEPTION = [UDAAP, FTC_ACT];
+const DECEPTION_CITE = "UDAAP, 12 U.S.C. § 5536; FTC Act § 5";
 const APPROVED_CLAIM = from("cfr-12-1014.3", "The consumer's ability or likelihood to obtain any mortgage credit product or term, including but not limited to misrepresentations concerning whether the consumer has been preapproved or guaranteed for any such product or term;");
 
 /** Checked by exact wording. The patterns are in rules.ts, matched by id. */
@@ -192,33 +191,17 @@ const BUILT_IN: Entry[] = [
   },
   {
     id: "nmls", severity: "medium", title: "Missing NMLS ID", products: MORTGAGE,
-    requirement: "Mortgage advertising must show the NMLS unique identifier of the lender, broker or loan originator. California requires it in the ad itself. An online ad of 300 characters or fewer can link to a page that has it.",
+    requirement: "House standard: mortgage creative shows ClearPath's NMLS ID. Federal rules require loan originators to give theirs by their first written communication with a consumer, and showing it in the ad lets readers look up the lender.",
     suggestion: "Add \"ClearPath Financial, NMLS #000000\" with the real ID.",
-    citation: "10 CCR § 1550(b); Cal. Bus. & Prof. Code §§ 10235.5, 10236.4; 12 CFR § 1007.105",
-    basis: [from("ccr-10-1550", "shall indicate the unique identifier of the mortgage lender, mortgage broker, mortgage lender and broker, or mortgage loan originator licensee."),
-      from("ca-bpc-10236.4", "shall also display the unique identifier assigned to that individual by the Nationwide Multistate Licensing System and Registry on all advertisements where there is a solicitation for borrowers."),
-      from("cfr-12-1007.105", "Through the originator's initial written communication with a consumer, if any, whether on paper or electronically.")],
-  },
-  {
-    id: "ca-low-doc", severity: "high", title: "Low-doc or stated-income claim without the cost warning", products: MORTGAGE,
-    requirement: "A claim that a broker can arrange a low-doc, no-doc, stated-income or similar loan must say these loans may have a higher rate, more points or more fees.",
-    suggestion: "These loans may have a higher interest rate, more points, or more fees than loans requiring documentation.",
-    citation: "10 CCR § 2848(a)(18)",
-    basis: [from("ccr-10-2848", "without a statement that these products may have a higher interest rate, more points or more fees than other products requiring documentation.")],
-  },
-  {
-    id: "ca-state-supervision", severity: "high", title: "Refers to supervision by the state", products: LOANS,
-    requirement: "A California Financing Law licensee can't refer to being supervised by the state or any state department in its advertising.",
-    suggestion: "Use only: \"Loans made or arranged pursuant to a California Financing Law license.\"",
-    citation: "Cal. Fin. Code § 22161(a)(3)",
-    basis: [from("ca-fin-22161", "in the case of a licensee, that refers to the supervision of the business by the state or any department or official of the state.")],
+    citation: "ClearPath policy MKT-04",
+    basis: [from("cfr-12-1007.105", "Through the originator's initial written communication with a consumer, if any, whether on paper or electronically.")],
   },
   {
     id: "superlative", severity: "medium", title: "Unsubstantiated superlative",
     requirement: "\"Best\" and \"lowest\" claims need current proof on file. Without it they are likely misleading.",
     suggestion: "Use \"competitive rates\", or attach the substantiation.",
-    citation: "FTC Act § 5; UDAAP, 12 U.S.C. § 5536; Cal. Bus. & Prof. Code § 17500",
-    basis: [FTC_ACT, UDAAP, from("ca-bpc-17500", "which is untrue or misleading, and which is known, or which by the exercise of reasonable care should be known, to be untrue or misleading")],
+    citation: "FTC Act § 5; UDAAP, 12 U.S.C. § 5536",
+    basis: [FTC_ACT, UDAAP],
   },
   {
     id: "pressure", severity: "low", title: "High-pressure urgency",
@@ -259,16 +242,14 @@ const JUDGEMENT: Entry[] = [
     id: "misleading-impression", severity: "medium", title: "Misleading overall impression",
     requirement: "The copy as a whole must not leave a reasonable consumer with a false belief about cost, eligibility, speed, or outcome, even if each sentence is true on its own.",
     suggestion: "Reword so the main message matches the terms.",
-    citation: "UDAAP, 12 U.S.C. § 5536; FTC Act § 5; CCFPL, Cal. Fin. Code § 90003; Cal. Bus. & Prof. Code § 17200",
-    basis: [...DECEPTION, from("ca-bpc-17200", "any unlawful, unfair or fraudulent business act or practice and unfair, deceptive, untrue or misleading advertising")],
+    citation: DECEPTION_CITE, basis: DECEPTION,
   },
   {
     id: "clear-disclosures", severity: "medium", title: "Qualifier is vague, buried, or contradicted",
     requirement: "Conditions that change the meaning of a claim must be stated plainly and close to the claim. A disclosure can't contradict the headline it qualifies.",
     suggestion: "Move the condition next to the claim and state it in plain words.",
-    citation: "UDAAP, 12 U.S.C. § 5531(d); Cal. Fin. Code § 22161(a)(3)",
-    basis: [from("usc-12-5531", "materially interferes with the ability of a consumer to understand a term or condition of a consumer financial product or service;"),
-      from("ca-fin-22161", "omits material information that is necessary to make the statements not false, misleading, or deceptive")],
+    citation: "UDAAP, 12 U.S.C. § 5531(d)",
+    basis: [from("usc-12-5531", "materially interferes with the ability of a consumer to understand a term or condition of a consumer financial product or service;")],
   },
   {
     id: "available-terms", severity: "high", title: "Advertises terms that aren't really on offer",
@@ -358,10 +339,9 @@ const JUDGEMENT: Entry[] = [
     id: "email-honest", severity: "high", title: "Misleading email subject or sender", channels: ["email"],
     requirement: "The subject line can't mislead people about what's inside, the sender must be who it says it is, and the message must be recognizable as an ad unless the person agreed to get it.",
     suggestion: "Match the subject line to the offer in the message.",
-    citation: "CAN-SPAM, 15 U.S.C. § 7704(a); Cal. Bus. & Prof. Code § 17529.5",
+    citation: "CAN-SPAM, 15 U.S.C. § 7704(a)",
     basis: [from("usc-15-7704", "that a subject heading of the message would be likely to mislead a recipient, acting reasonably under the circumstances, about a material fact regarding the contents or subject matter of the message"),
-      from("usc-15-7704", "clear and conspicuous identification that the message is an advertisement or solicitation;"),
-      from("ca-bpc-17529.5", "The e-mail advertisement has a subject line that a person knows would be likely to mislead a recipient")],
+      from("usc-15-7704", "clear and conspicuous identification that the message is an advertisement or solicitation;")],
   },
   {
     id: "sms-consent", severity: "high", title: "Text sent or requested without proper consent", channels: ["sms"],
@@ -372,63 +352,11 @@ const JUDGEMENT: Entry[] = [
       from("cfr-47-64.1200", "or agree to enter into such an agreement as a condition of purchasing any property, goods, or services.")],
   },
   {
-    id: "ca-licence-statement", severity: "medium", title: "California loan ad without the licence statement", products: LOANS,
-    requirement: "An ad aimed mainly at Californians must state the licence the loan is made under. A California Financing Law licensee must use this exact sentence: \"Loans made or arranged pursuant to a California Financing Law license.\" National copy that isn't aimed mainly at California is outside this rule.",
-    suggestion: "Loans made or arranged pursuant to a California Financing Law license.",
-    citation: "Cal. Fin. Code § 22162; 10 CCR § 1550(a)",
-    basis: [from("ca-fin-22162", "shall not place an advertisement disseminated primarily in this state for a loan unless the licensee discloses in the printed text of the advertisement"),
-      from("ccr-10-1550", "only by the following statement: \"Loans made or arranged pursuant to a California Financing Law license.\"")],
-  },
-  {
-    id: "ca-rates-clear", severity: "medium", title: "California loan rates not stated fully", products: LOANS,
-    requirement: "Rates, charges and costs must be stated fully and clearly. If they apply only to some loans, such as larger amounts or certain borrowers, the ad must say so.",
-    suggestion: "Rates shown apply to loans of $X or more.",
-    citation: "Cal. Fin. Code §§ 22163, 22164",
-    basis: [from("ca-fin-22164", "If the rates or costs advertised do not apply to loans or assessment contracts of all classes made or negotiated by the person, this fact shall be clearly indicated in the advertisement.")],
-  },
-  {
-    id: "ca-partner-licence", severity: "high", title: "Partner may need a California broker licence", products: LOANS, channels: ["affiliate"],
-    requirement: "A partner that brokers loans to Californians needs a California Financing Law licence. The exception for paying unlicensed people for referrals covers commercial loans, not residential mortgages. Check that the copy only advertises, and doesn't have the partner taking applications, choosing loans or negotiating. The wording alone can't settle this.",
-    suggestion: "Send readers to ClearPath to apply, and confirm the partner's licence with legal.",
-    citation: "Cal. Fin. Code §§ 22100, 22602",
-    basis: [from("ca-fin-22100", "No person shall engage in the business of a finance lender or broker without obtaining a license from the commissioner."),
-      from("ca-fin-22602", "The referral by the unlicensed person leads to the consummation of a commercial loan"),
-      from("ca-fin-22602", "Nothing in this section shall authorize the payment of a referral fee to an unlicensed person for a residential mortgage loan")],
-  },
-  {
-    id: "ca-mortgage-ads", severity: "high", title: "California mortgage ad practices", products: MORTGAGE,
-    requirement: "For copy run by a California real estate licensee, including partners: show the APR as prominently as any interest rate. Say whether terms are for first or junior loans. Don't suggest a loan can be approved by phone, that credit won't matter when it will, or that terms beat the market unless they are really available without hidden conditions.",
-    suggestion: "Show the APR beside the rate and state the conditions for the advertised terms.",
-    citation: "10 CCR § 2848; Cal. Bus. & Prof. Code § 10235",
-    basis: [from("ccr-10-2848", "A representation of a simple annual interest rate without an equally prominent disclosure of the annual percentage rate."),
-      from("ccr-10-2848", "A representation or implication that a loan can or will be approved by telephone."),
-      from("ca-bpc-10235", "any statement or representation with regard to the rates, terms, or conditions for making, purchasing or negotiating loans or real property sales contracts which is false misleading or deceptive.")],
-  },
-  {
-    id: "ca-ad-records", severity: "low", title: "Ad records kept for two years", products: LOANS,
-    requirement: "Keep the final copy for at least two years after its last use, with the media it ran in and the dates. Mortgage copy also needs a record of the products on offer at the time. This is about record keeping, so nothing in the wording of an ad breaks it.",
+    id: "mortgage-ad-records", severity: "low", title: "Mortgage ad records kept for two years", products: MORTGAGE,
+    requirement: "Keep the final copy for at least two years after its last use, with a record of the mortgage products on offer at the time. This is about record keeping, so nothing in the wording of an ad breaks it.",
     suggestion: "Record where and when the ad ran with the approved version.",
-    citation: "Cal. Fin. Code § 22166; 10 CCR § 1552; Reg N, 12 CFR § 1014.5",
-    basis: [from("ccr-10-1552", "a file of all advertising copy for a period of at least two (2) years after the last date of its use. (b) All advertising copy shall have noted thereon the name or names of all advertising media used and the dates when such advertising appeared."),
-      from("ca-fin-22166", "The commissioner may require licensees to maintain a file of all advertising copy for a period of two years from the date of its use."),
-      from("cfr-12-1014.5", "for a period of twenty-four months from the last date the person made or disseminated the applicable commercial communication")],
-  },
-  {
-    id: "ca-tracking", severity: "medium", title: "Tracking pixels without a California opt-out", channels: ["landing_page", "affiliate"],
-    requirement: "If the page uses advertising pixels or shares visitor data with partners, it needs a \"Do Not Sell or Share My Personal Information\" link or an equivalent, and must honor browser opt-out signals such as Global Privacy Control. Data already covered by federal or California financial privacy law is exempt. Check the page itself, since the copy may not show its tags. Copy can't promise that data is never shared when it is.",
-    suggestion: "Have privacy review the page's tags and confirm the opt-out link and signal both work.",
-    citation: "CCPA / CPRA, Cal. Civ. Code §§ 1798.120, 1798.135, 1798.145(e); 11 CCR § 7025",
-    basis: [from("ca-civ-1798.135", "Provide a clear and conspicuous link on the business’ internet homepages, titled “Do Not Sell or Share My Personal Information,”"),
-      from("ccr-11-7025", "The business shall treat the opt-out preference signal as a valid request to opt-out of sale/sharing"),
-      from("ca-civ-1798.145", "This title shall not apply to personal information collected, processed, sold, or disclosed subject to the federal Gramm-Leach-Bliley Act")],
-  },
-  {
-    id: "ca-data-sharing", severity: "high", title: "Shares financial details with partners without consent", channels: ["affiliate", "landing_page"],
-    requirement: "California customers' nonpublic personal information can't go to an unaffiliated partner without their explicit written consent, on its own signed form. Look for copy or forms that pass application details between ClearPath and a partner, or that bury consent in general terms.",
-    suggestion: "Remove the data sharing, or link to the separate consent form.",
-    citation: "CalFIPA, Cal. Fin. Code §§ 4052.5, 4053",
-    basis: [from("ca-fin-4052.5", "a financial institution shall not sell, share, transfer, or otherwise disclose nonpublic personal information to or with any nonaffiliated third parties without the explicit prior consent of the consumer to whom the nonpublic personal information relates."),
-      from("ca-fin-4053", "The form, statement, or writing is a separate document, not attached to any other document.")],
+    citation: "Reg N, 12 CFR § 1014.5",
+    basis: [from("cfr-12-1014.5", "for a period of twenty-four months from the last date the person made or disseminated the applicable commercial communication")],
   },
   {
     id: "respectful-tone", severity: "low", title: "Shames or frightens people about debt",
@@ -444,3 +372,8 @@ const starter = ({ products = [], channels = [], ...e }: Entry, check: "built_in
 });
 /** What a new library begins with. After that, the database is the source of truth. */
 export const STARTER: Policy[] = [...BUILT_IN.map((e) => starter(e, "built_in")), ...JUDGEMENT.map((e) => starter(e, "judgement"))];
+
+/** Starter policies that rested only on California law, which the library no longer covers. Older databases still hold them, and their history can't be deleted, so they stay switched off and out of sight. */
+export const RETIRED = [
+  "ca-low-doc", "ca-state-supervision", "ca-licence-statement", "ca-rates-clear", "ca-partner-licence", "ca-mortgage-ads", "ca-ad-records", "ca-tracking", "ca-data-sharing",
+];

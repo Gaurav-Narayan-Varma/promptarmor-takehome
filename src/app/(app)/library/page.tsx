@@ -11,7 +11,7 @@ export default function Page() {
   return <ReviewerOnly><Library /></ReviewerOnly>;
 }
 
-const VIEWS = { all: "All", federal: "Federal", california: "California", company: "Company", inactive: "Drafts and off", changed: "Law changed" };
+const VIEWS = { all: "All", federal: "Federal", company: "Company", inactive: "Drafts and off", changed: "Law changed" };
 type View = keyof typeof VIEWS;
 
 function Library() {
