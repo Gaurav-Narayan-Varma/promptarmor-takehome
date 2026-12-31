@@ -11,10 +11,10 @@ Review slows down for three reasons, so the product goes after each one:
 | Why it's slow | What the product does |
 |---|---|
 | Copy arrives with obvious problems and bounces back and forth | Submitters see policy issues, with replacement wording, before they submit |
-| Every item gets the same attention | Risk scoring sorts work into priority, standard, and fast lanes. Clean, low-risk copy can be approved in a batch |
+| Every item gets the same attention | Risk scoring sorts work into low, medium, and high priority. Clean, low-risk copy can be approved in a batch |
 | Reviewers retype the same feedback and re-read whole documents | Confirmed findings become the feedback note, dismissals carry over to the next version, and diffs show only what changed |
 
-A person makes every decision. Automation can flag copy or change its lane, but never approve it.
+A person makes every decision. Automation can flag copy or change its priority, but never approve it.
 
 ## Core features
 
@@ -23,7 +23,7 @@ The brief didn't list features. These are the seven I chose:
 1. **Compliance library** of regulatory standards and company policies, owned and edited by the compliance team. Policies quote the official text of the law, which is fetched again every week. Everything below screens against it
 2. **Structured intake** with checks that run as you type
 3. **Automated pre-screening**: wording checks, plus optional AI screening that applies the policies needing judgement
-4. **Risk-based queue** with due dates, assignment, and fast lane batch approval
+4. **Risk-based queue** with due dates, assignment, and batch approval for low priority copy
 5. **Review workspace** with highlighted copy, citations, suggested wording, and drafted feedback
 6. **Versions and resubmission** with diffs and remembered dismissals
 7. **Evals** that measure screening on 60 ads with known answers, 25 of them real enforcement cases, using the model you choose
@@ -35,7 +35,7 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 From the landing page, choose **Try the demo** and pick a demo account. Sign out to switch, or create your own submitter account. Every demo account uses the password `clearpath-demo`.
 
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
-2. In the queue, set **Lane** to **Fast lane** and approve the clean items together.
+2. In the queue, set **Priority** to **Low** and approve the clean items together.
 3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
 4. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
 5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 56 laws from their publishers. It takes about a minute.
@@ -98,7 +98,7 @@ src/lib/evals.ts       The answer key behind the Evals tab, with a source for ev
 src/server/evals.ts    Eval runs: background work, saved results, one AI run at a time
 src/lib/starter.ts     Starter policies and the passages of law they quote
 src/lib/sources.ts     Every law the library fetches
-src/lib/risk.ts        Risk score, lanes, due dates, approval gate
+src/lib/risk.ts        Risk score, priority, due dates, approval gate
 src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
@@ -112,7 +112,7 @@ Decisions worth knowing about:
 - **The library is the only standard.** The AI gets the active policies that apply to a submission, and every finding must name one. Severity and citation come from the library, not the model.
 - **A policy change reaches open work.** Saving one re-screens the queue in the same transaction. Confirmed findings stay, and a dismissal is reopened if that policy changed. Decided work isn't touched.
 - **Policies use plain phrases, not patterns**, so a typo can't break or stall screening. Every edit is a new version with a reason, in an append-only table.
-- **Failure means more review, not less.** If AI screening fails, the item stays out of the fast lane and the reviewer is told.
+- **Failure means more review, not less.** If AI screening fails, the item is never low priority and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
 - **Eval runs work in the background** with Next.js `after()`, saving each result to Postgres. The host stops background work after five minutes, so a longer run ends as "stopped" and someone has to resume it. It keeps the answers it has. A job queue such as Inngest would resume by itself.
 - **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is a submitter who sees only their own work. Reviewer access has to be granted in the database (`role` in `users`).

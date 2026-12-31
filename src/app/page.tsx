@@ -5,11 +5,11 @@ import { LogoCarousel, Stories } from "@/components/customers";
 import { HeroPanel } from "@/components/hero-panel";
 import { LiveDemo } from "@/components/live-demo";
 import { SiteFooter, SiteHeader } from "@/components/site";
-import { LaneChip } from "@/components/ui";
+import { PriorityChip } from "@/components/ui";
 import { CHANNELS, PRODUCTS, type Lane } from "@/lib/domain";
 import { STARTER } from "@/lib/starter";
 
-const LANES: [string, string, Lane][] = [
+const EXAMPLES: [string, string, Lane][] = [
   ["Holiday debt payoff listicle", "Risk 100, 7 findings", "priority"],
   ["0% intro card paid social", "Risk 30, 1 finding", "standard"],
   ["Everyday Card search ad", "Risk 0, no findings", "fast"],
@@ -19,7 +19,7 @@ const BEFORE: [string, LucideIcon, string, string][] = [
   ["library", BookOpenText, "Compliance library", "Your policies next to the federal and California law they rest on, quoted word for word. The law is checked every week, and you’re told which policies a change affects."],
   ["intake", FileText, "Structured intake", "One form for every product, channel, and partner. Copy is checked as it’s written, so fewer drafts bounce."],
   ["pre-screening", ScanSearch, "Automated pre-screening", "Policy rules flag the exact words, cite the rule, and suggest a fix. Optional AI screening applies the ones that take judgement."],
-  ["queue", ListOrdered, "Risk-ranked queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy goes to a fast lane you can approve in one pass."],
+  ["queue", ListOrdered, "Risk-ranked queue", "Risk scores and due dates show what needs attention. Clean, low-risk copy is marked low priority, so you can approve it in one pass."],
   ["workspace", MessageSquareText, "Review workspace", "Copy, findings, and history sit side by side. Confirm the issues you agree with and the feedback note is drafted for you."],
 ];
 const AFTER: [string, LucideIcon, string, string][] = [
@@ -29,7 +29,7 @@ const AFTER: [string, LucideIcon, string, string][] = [
 
 const STEPS = [
   ["Write", "Marketers and affiliates see policy issues, with replacement wording, before they submit."],
-  ["Screen", "Rules check every submission on arrival. The result sets its risk score, lane, and due date."],
+  ["Screen", "Rules check every submission on arrival. The result sets its risk score, priority, and due date."],
   ["Decide", "A reviewer approves it, rejects it, or sends back a note drafted from the confirmed issues."],
 ];
 
@@ -96,7 +96,7 @@ export default function Landing() {
           <div className="mt-12 grid gap-4 md:grid-cols-2">
             <Audience title="Compliance and risk" href="#before-launch" text="Start with the riskiest work, approve clean copy in a batch, and keep the reasoning behind every decision.">
               <ul className="-my-2 divide-y divide-line">
-                {LANES.map(([name, note, lane]) => <li key={name} className="flex items-center justify-between gap-3 py-3"><span><span className="block font-medium">{name}</span><span className="text-xs text-muted">{note}</span></span><LaneChip value={lane} /></li>)}
+                {EXAMPLES.map(([name, note, lane]) => <li key={name} className="flex items-center justify-between gap-3 py-3"><span><span className="block font-medium">{name}</span><span className="text-xs text-muted">{note}</span></span><PriorityChip value={lane} /></li>)}
               </ul>
             </Audience>
             <Audience title="Marketing and affiliates" href="#checker" text="See what will be flagged while you write, with wording you can use instead. Then track the review without chasing anyone.">

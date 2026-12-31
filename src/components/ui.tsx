@@ -12,14 +12,14 @@ const STATUS: Record<Status, string> = {
   approved: "bg-ok-soft text-ok",
   rejected: "bg-high-soft text-high",
 };
-const LANE: Record<Lane, string> = { fast: "bg-ok-soft text-ok", standard: "bg-low-soft text-low", priority: "bg-high-soft text-high" };
+const PRIORITY: Record<Lane, string> = { fast: "bg-ok-soft text-ok", standard: "bg-medium-soft text-medium", priority: "bg-high-soft text-high" };
 
 export const Chip = ({ className, children }: { className: string; children: React.ReactNode }) => (
   <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${className}`}>{children}</span>
 );
 export const SeverityChip = ({ value }: { value: Severity }) => <Chip className={SEV[value]}>{value[0].toUpperCase() + value.slice(1)}</Chip>;
 export const StatusChip = ({ value }: { value: Status }) => <Chip className={STATUS[value]}>{LABELS[value]}</Chip>;
-export const LaneChip = ({ value }: { value: Lane }) => <Chip className={LANE[value]}>{LABELS[value]}</Chip>;
+export const PriorityChip = ({ value }: { value: Lane }) => <Chip className={PRIORITY[value]}>{LABELS[value]}</Chip>;
 
 export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
   return (

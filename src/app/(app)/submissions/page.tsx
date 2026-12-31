@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { api, useApi, useUser, type ActivePolicies, type ListItem } from "@/components/client";
-import { Due, ErrorNote, LaneChip, Loading, PageHead, StatusChip, relative } from "@/components/ui";
+import { Due, ErrorNote, Loading, PageHead, PriorityChip, StatusChip, relative } from "@/components/ui";
 import { LABELS, USERS, partnerName, userName, type Status } from "@/lib/domain";
 
 export default function Home() {
@@ -15,7 +15,7 @@ export default function Home() {
 }
 
 const STATUSES = { in_review: "To review", changes_requested: "Changes requested", approved: "Approved", rejected: "Rejected", all: "All statuses" };
-const LANES = { all: "All lanes", fast: "Fast lane", standard: "Standard", priority: "Priority" };
+const PRIORITIES = { all: "All priorities", fast: "Low", standard: "Medium", priority: "High" };
 const SORTS = { due: "Due soonest", updated: "Last updated", risk: "Highest risk" };
 type Sort = keyof typeof SORTS;
 
@@ -26,7 +26,7 @@ const COMPARE: Record<Sort, (a: ListItem, b: ListItem) => number> = {
   updated: latest,
   risk: (a, b) => b.riskScore - a.riskScore || a.dueAt.localeCompare(b.dueAt),
 };
-const DEFAULTS = { status: "in_review" as keyof typeof STATUSES, reviewer: "all", lane: "all" as keyof typeof LANES };
+const DEFAULTS = { status: "in_review" as keyof typeof STATUSES, reviewer: "all", lane: "all" as keyof typeof PRIORITIES };
 
 function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<unknown> }) {
   const user = useUser();
@@ -38,7 +38,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const { status, reviewer, lane } = filters;
-  /** The fast lane is the only work that can be approved in a batch. */
+  /** Low priority is the only work that can be approved in a batch. */
   const fast = status === "in_review" && lane === "fast";
   const { data: lib } = useApi<ActivePolicies>(fast ? "/policies/active" : null);
   const needle = q.trim().toLowerCase();
@@ -79,11 +79,11 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
 
   return (
     <>
-      <PageHead title="Review queue" sub="Copy with nothing left to judge goes to the fast lane. Filter to it to approve in a batch." />
+      <PageHead title="Review queue" sub="Copy with nothing left to judge is low priority. Filter to it to approve in a batch." />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <Pick label="Status" options={STATUSES} value={status} onChange={(v) => set({ status: v as typeof status })} />
         <Pick label="Reviewer" options={reviewers} value={reviewer} onChange={(v) => set({ reviewer: v })} />
-        <Pick label="Lane" options={LANES} value={lane} onChange={(v) => set({ lane: v as typeof lane })} />
+        <Pick label="Priority" options={PRIORITIES} value={lane} onChange={(v) => set({ lane: v as typeof lane })} />
         <Pick label="Sort by" options={SORTS} value={sort} onChange={(v) => setSort(v as Sort)} />
         <input className="field sm:ml-auto sm:max-w-64" type="search" placeholder="Search title, partner, product" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
@@ -129,7 +129,7 @@ function Table({ rows, fast, showStatus, picked, toggle }: { rows: ListItem[]; f
             <th className="th">Submission</th>
             {showStatus && <th className="th">Status</th>}
             <th className="th">Due</th>
-            <th className="th">Lane</th>
+            <th className="th">Priority</th>
             <th className="th text-right!">Risk</th>
             <th className="th text-right!">Findings</th>
             <th className="th">Reviewer</th>
@@ -151,7 +151,7 @@ function Table({ rows, fast, showStatus, picked, toggle }: { rows: ListItem[]; f
               </td>
               {showStatus && <td className="td"><StatusChip value={r.status} /></td>}
               <td className="td">{r.status === "in_review" ? <Due iso={r.dueAt} /> : <span className="text-muted">–</span>}</td>
-              <td className="td"><LaneChip value={r.lane} /></td>
+              <td className="td"><PriorityChip value={r.lane} /></td>
               <td className="td text-right tabular-nums">{r.riskScore}</td>
               <td className="td text-right tabular-nums">{r.aiStatus === "pending" ? "Screening…" : r.open}</td>
               <td className="td whitespace-nowrap">{r.assignee ? userName(r.assignee) : <span className="text-muted">Unassigned</span>}</td>

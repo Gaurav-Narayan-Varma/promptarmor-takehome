@@ -4,6 +4,7 @@ export type Product = (typeof PRODUCTS)[number];
 export type Channel = (typeof CHANNELS)[number];
 export type Severity = "high" | "medium" | "low";
 export type Status = "in_review" | "changes_requested" | "approved" | "rejected";
+/** Stored names for priority. Reviewers see them as low, medium and high. */
 export type Lane = "fast" | "standard" | "priority";
 export type FindingStatus = "open" | "accepted" | "dismissed";
 /** skipped = no API key configured; the submission was screened by rules only. */
@@ -23,9 +24,9 @@ export const LABELS: Record<string, string> = {
   changes_requested: "Changes requested",
   approved: "Approved",
   rejected: "Rejected",
-  fast: "Fast lane",
-  standard: "Standard",
-  priority: "Priority",
+  fast: "Low",
+  standard: "Medium",
+  priority: "High",
 };
 
 export type Role = "submitter" | "reviewer";

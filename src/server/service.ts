@@ -252,7 +252,7 @@ export async function decide(db: Db, user: User, id: number, version: number, de
       if (effectiveAi(v) === "pending") throw new AppError(409, "AI screening is still running.");
       const blocker = approvalBlocker(fs);
       if (blocker) throw new AppError(409, blocker);
-      if (fastOnly && s.lane !== "fast") throw new AppError(409, "No longer in the fast lane.");
+      if (fastOnly && s.lane !== "fast") throw new AppError(409, "No longer low priority.");
     } else if (!note.trim() && !fs.some((f) => f.status === "accepted")) {
       throw new AppError(400, "Confirm a finding or write a note so the submitter knows what to fix.");
     }
@@ -260,7 +260,7 @@ export async function decide(db: Db, user: User, id: number, version: number, de
       .update(submissions)
       .set({ status: decision, decidedAt: new Date(), assignee: s.assignee ?? user.id })
       .where(eq(submissions.id, id));
-    await log(tx, s, user.id, decision, note.trim() || (fastOnly ? "Fast lane batch" : ""));
+    await log(tx, s, user.id, decision, note.trim() || (fastOnly ? "Low priority batch" : ""));
   });
 }
 

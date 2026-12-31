@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, useApi, useUser, type Detail, type Finding, type ListItem } from "@/components/client";
 import { Diff, MarkedCopy } from "@/components/copy";
 import { Preflight } from "@/components/preflight";
-import { Due, ErrorNote, LaneChip, Loading, SeverityChip, StatusChip, dateTime } from "@/components/ui";
+import { Due, ErrorNote, Loading, PriorityChip, SeverityChip, StatusChip, dateTime } from "@/components/ui";
 import { LABELS, USERS, partnerName, userName } from "@/lib/domain";
 import { approvalBlocker } from "@/lib/risk";
 
@@ -66,7 +66,7 @@ export function Review({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <StatusChip value={s.status} />
-          {s.status === "in_review" && <>{reviewer && <><LaneChip value={s.lane} /><span className="text-muted">Risk <b className="text-ink tabular-nums">{s.riskScore}</b></span></>}<span className="text-muted">Due <Due iso={s.dueAt} /></span></>}
+          {s.status === "in_review" && <>{reviewer && <><span className="text-muted">Priority <PriorityChip value={s.lane} /></span><span className="text-muted">Risk <b className="text-ink tabular-nums">{s.riskScore}</b></span></>}<span className="text-muted">Due <Due iso={s.dueAt} /></span></>}
           {reviewer && s.status === "in_review" && (
             <select className="rounded-md border border-line bg-control px-2 py-1.5" aria-label="Reviewer" value={s.assignee ?? ""} disabled={busy}
               onChange={(e) => act(`/submissions/${s.id}/assign`, { assignee: e.target.value || null })}>

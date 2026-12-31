@@ -20,7 +20,7 @@ function InsightsView() {
         <Stat label="Overdue" value={d.overdue} />
         <Stat label="Median time to decision" value={d.medianHours === null ? "–" : d.medianHours < 1 ? "<1h" : `${Math.round(d.medianHours)}h`} />
         <Stat label="Approved first time" value={percent(d.firstPassRate)} />
-        <Stat label="Queue in fast lane" value={percent(d.fastLaneShare)} />
+        <Stat label="Queue at low priority" value={percent(d.fastLaneShare)} />
       </dl>
       <div className="grid gap-6 lg:grid-cols-2">
         <Bars title="Decisions per week" rows={d.weeks.map((w) => ({ label: `Week of ${day(w.start)}`, value: w.value }))} />
