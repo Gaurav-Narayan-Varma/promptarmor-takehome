@@ -1,4 +1,4 @@
-import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, ScanSearch, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, RefreshCw, ScanSearch, ScrollText, Sparkles, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { LogoCarousel } from "@/components/customers";
 import { HeroPanel } from "@/components/hero-panel";
@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site";
 /** The part of the quickstart that shows it, icon, title, text. */
 const FEATURES: [string, LucideIcon, string, string][] = [
   ["compliance-reviewer", Sparkles, "Ask AI", "Ask about any policy, law or submission and get an answer with links to its sources. It only sees what you’re allowed to."],
+  ["self-healing", RefreshCw, "Self-healing policies", "When an ad is approved after some back and forth, AI spots what your policies missed and drafts a new one for you to approve."],
   ["corporate-affiliate", BookOpenText, "Compliance library", "Your policies next to the federal law they rest on, quoted word for word."],
   ["compliance-reviewer", BellRing, "Law change alerts", "The law is checked every week. When it changes, AI suggests policy updates for a reviewer to approve."],
   ["internal-marketer", FileText, "Structured intake", "One form for every product, channel and partner. Copy is checked as it’s written, so fewer drafts bounce."],
@@ -43,7 +44,7 @@ export default function Landing() {
           <h2 className="font-display text-4xl sm:text-5xl">Key features</h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([part, Icon, title, text]) => (
-              <li key={title} className="sm:last:col-span-2">
+              <li key={title}>
                 <Link href={`/docs/quickstart#${part}`} className="block h-full rounded-2xl border border-line bg-panel p-6 hover:border-line-strong">
                   <Icon className="size-5 text-accent" aria-hidden />
                   <h3 className="mt-5 font-display text-lg">{title}</h3>

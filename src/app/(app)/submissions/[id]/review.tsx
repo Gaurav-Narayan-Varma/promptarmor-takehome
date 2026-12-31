@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, useApi, useUser, type Detail, type Finding, type ListItem, type Reviewers } from "@/components/client";
+import { api, useApi, useUser, type Detail, type Finding, type Lesson, type ListItem, type Reviewers } from "@/components/client";
 import { Diff, MarkedCopy } from "@/components/copy";
 import { PosterDrop, PosterPanel } from "@/components/poster";
 import { Preflight } from "@/components/preflight";
@@ -129,6 +129,7 @@ export function Review({ id }: { id: string }) {
           )}
           {canJudge && <Decide key={current.id} s={s} busy={busy} act={act} />}
           {!reviewer && s.status === "changes_requested" && <Revise key={current.id} s={s} body={current.body} onDone={() => { setShown(null); return mutate(); }} />}
+          {reviewer && s.status === "approved" && s.currentVersion > 1 && <Learned id={s.id} />}
           {reviewer && s.status !== "in_review" && <NextDue id={s.id} />}
           {user.owner && (s.status === "in_review" || s.status === "changes_requested") && <Remove busy={busy} remove={() => act(`/submissions/${s.id}/remove`, {})} />}
         </div>
@@ -249,6 +250,46 @@ function Revise({ s, body, onDone }: { s: Detail; body: string; onDone: () => Pr
       </div>
       <Preflight input={{ body: text, product: s.product, channel: s.channel, partnerId: s.partnerId }} />
     </form>
+  );
+}
+
+/** What this review taught the library. Only for work that was sent back in writing before it was approved. */
+function Learned({ id }: { id: number }) {
+  const { data, mutate } = useApi<Lesson>(`/submissions/${id}/lesson`, { refreshInterval: (d) => (d?.status === "pending" ? 3000 : 0) });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!data?.eligible || (!data.aiEnabled && !data.suggestions.length)) return null;
+  const check = async () => {
+    setBusy(true);
+    setError("");
+    await api(`/submissions/${id}/lesson`, {}).catch((e: Error) => setError(e.message));
+    await mutate();
+    setBusy(false);
+  };
+  const again = (label: string) => <button className="btn mt-3" disabled={busy} onClick={check}>{label}</button>;
+  return (
+    <section className="panel p-4 text-sm" aria-live="polite">
+      <h2 className="font-semibold">Self-healing</h2>
+      {data.suggestions.length ? (
+        <>
+          <p className="mt-1 text-muted">You asked for something no policy covers. With a new one, screening can catch it next time.</p>
+          <ul className="mt-3 space-y-2">
+            {data.suggestions.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="mr-auto font-medium">{x.title}</span>
+                {x.status === "open" ? <Link className="btn btn-primary" href="/library/suggestions">Review the suggestion</Link>
+                  : x.status === "approved" && x.policyId ? <Link className="text-muted underline" href={`/library/${x.policyId}`}>Added to the library</Link>
+                  : <span className="text-muted">Dismissed</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : data.status === "pending" ? <p className="mt-1 text-muted motion-safe:animate-pulse">Checking your feedback for anything the policies don’t cover…</p>
+      : data.status === "done" ? <p className="mt-1 text-muted">No new policy needed. The library already covers what came up in this review.</p>
+      : data.status === "failed" ? <><p className="mt-1 text-muted">AI couldn’t check this review for missing policies.</p>{again("Try again")}</>
+      : <><p className="mt-1 text-muted">AI can check whether this review asked for something no policy covers.</p>{again("Check for a missing policy")}</>}
+      <ErrorNote>{error}</ErrorNote>
+    </section>
   );
 }
 

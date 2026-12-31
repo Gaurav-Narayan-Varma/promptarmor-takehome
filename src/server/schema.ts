@@ -160,10 +160,21 @@ export const lawNotices = pgTable("law_notices", {
   cfr: text("cfr").notNull(),
 });
 
-/** What the AI thinks a law means for the library. Nothing here takes effect until a reviewer approves it. */
+/** Whether the AI has looked for a gap in the library after a submission was sent back and then approved. */
+export const lessons = pgTable("lessons", {
+  submissionId: integer("submission_id").primaryKey().references(() => submissions.id),
+  draftStatus: text("draft_status").$type<"pending" | "done" | "failed">().notNull(),
+  draftStartedAt: ts("draft_started_at").notNull(),
+});
+
+/** What the AI thinks a law, or a review, means for the library. Nothing here takes effect until a reviewer approves it. */
 export const lawSuggestions = pgTable("law_suggestions", {
   id: serial("id").primaryKey(),
-  lawId: text("law_id").notNull(),
+  /** One of these two says where it came from. */
+  lawId: text("law_id"),
+  submissionId: integer("submission_id").references(() => submissions.id),
+  /** The reviewer's own words it rests on, when it came from a review. */
+  evidence: text("evidence"),
   kind: text("kind").$type<"update" | "keep" | "new">().notNull(),
   /** Null for a new policy, until it's approved. */
   policyId: text("policy_id").references(() => policies.id),
@@ -399,6 +410,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS eval_runs_one_running ON eval_runs (status) WH
 CREATE TABLE IF NOT EXISTS eval_results (
   run_id integer NOT NULL REFERENCES eval_runs(id), case_id text NOT NULL, hits jsonb NOT NULL, verdict text, error text,
   PRIMARY KEY (run_id, case_id)
+);
+ALTER TABLE law_suggestions ALTER COLUMN law_id DROP NOT NULL;
+ALTER TABLE law_suggestions ADD COLUMN IF NOT EXISTS submission_id integer REFERENCES submissions(id);
+ALTER TABLE law_suggestions ADD COLUMN IF NOT EXISTS evidence text;
+CREATE TABLE IF NOT EXISTS lessons (
+  submission_id integer PRIMARY KEY REFERENCES submissions(id), draft_status text NOT NULL, draft_started_at timestamptz NOT NULL
 );
 ALTER TABLE policies ADD COLUMN IF NOT EXISTS basis jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE policies ADD COLUMN IF NOT EXISTS law_changed jsonb NOT NULL DEFAULT '[]';

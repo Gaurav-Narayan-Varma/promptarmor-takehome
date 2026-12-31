@@ -12,7 +12,7 @@ export default function Privacy() {
       <h2>Cookies and browser storage</h2>
       <p>One cookie keeps you signed in, and your browser remembers your light or dark theme. We don’t use advertising or analytics cookies.</p>
       <h2>Who processes it</h2>
-      <p>The site runs on Vercel and its database on Neon. When AI screening is turned on, submitted copy is sent through OpenRouter to an AI provider to be checked. Posters are sent the same way as soon as you add them, so their text can be read. Questions you put to Ask AI are sent too, with the policies, laws and submissions that may answer them. We don’t keep the questions or answers, only the time of each one, to limit how many you can ask.</p>
+      <p>The site runs on Vercel and its database on Neon. When AI screening is turned on, submitted copy is sent through OpenRouter to an AI provider to be checked. Posters are sent the same way as soon as you add them, so their text can be read. When an ad is approved after changes, its copy and the reviewers’ feedback are sent, to look for a missing policy. Questions you put to Ask AI are sent too, with the policies, laws and submissions that may answer them. We don’t keep the questions or answers, only the time of each one, to limit how many you can ask.</p>
     </>
   );
 }

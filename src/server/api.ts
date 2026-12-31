@@ -12,6 +12,7 @@ import { getAuth, sessionUser } from "./auth";
 import { getDb, isEphemeral } from "./db";
 import * as evals from "./evals";
 import { cancelInvite, createInvite } from "./invites";
+import * as lessons from "./learn";
 import { MAX_IMAGE, addPoster, openPoster } from "./posters";
 import * as suggest from "./regulations/suggest";
 import * as sync from "./regulations/sync";
@@ -113,6 +114,22 @@ const startAi = async (...versionIds: number[]) => {
   });
 };
 
+/** After an approval: if the ad had to be sent back first, see whether a policy was missing. The approval stands either way. */
+const learnFrom = async (...ids: number[]) => {
+  const db = await getDb();
+  const queue: number[] = [];
+  for (const id of ids) {
+    if (await lessons.startLesson(db, id).catch((e) => { console.error(e); return false; })) queue.push(id);
+  }
+  if (!queue.length) return;
+  after(async () => {
+    const worker = async () => {
+      for (let id = queue.shift(); id !== undefined; id = queue.shift()) await lessons.learn(db, id);
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+  });
+};
+
 const turn = z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1, "Ask a question.").max(12_000) });
 app.post("/ask", json(z.object({ turns: z.array(turn).min(1).max(12) }).refine(({ turns }) => turns.at(-1)!.role === "user" && turns.at(-1)!.text.length <= 2000, "Keep the question under 2,000 characters.")), async (c) =>
   c.json(await ask(await getDb(), c.var.user, c.req.valid("json").turns)));
@@ -186,6 +203,15 @@ app.post("/submissions/:id/ai", async (c) => {
   return c.json({ ok: true });
 });
 
+app.get("/submissions/:id/lesson", async (c) => c.json(await lessons.lesson(await getDb(), idOf(c.req.param("id")))));
+app.post("/submissions/:id/lesson", async (c) => {
+  const db = await getDb();
+  const id = idOf(c.req.param("id"));
+  await lessons.retryLesson(db, id);
+  after(() => lessons.learn(db, id));
+  return c.json({ ok: true }, 202);
+});
+
 app.get("/reviewers", async (c) => c.json(await reviewers(await getDb())));
 const memberInput = z.object({ kind: z.enum(["reviewer", ...MEMBER_TYPES]), partnerId: z.enum(COMPANIES.map((p) => p.id), "Choose a company from the list.").nullable() });
 app.post("/invites", json(memberInput.extend({ email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")) })), async (c) =>
@@ -215,6 +241,7 @@ app.post(
   async (c) => {
     const { version, decision, note } = c.req.valid("json");
     await svc.decide(await getDb(), c.var.user, idOf(c.req.param("id")), version, decision, note);
+    if (decision === "approved") await learnFrom(idOf(c.req.param("id")));
     return c.json({ ok: true });
   },
 );
@@ -246,6 +273,7 @@ app.post(
         failed.push({ id, error: e.message });
       }
     }
+    await learnFrom(...approved);
     return c.json({ approved, failed });
   },
 );

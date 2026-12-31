@@ -7,7 +7,7 @@ import { quoteFound, sourceOf } from "@/lib/sources";
 import { RETIRED } from "@/lib/starter";
 import { aiEnabled, aiModel, complete } from "../ai";
 import type { Db } from "../db";
-import { lawReviews, laws, lawSuggestions, lawVersions, policies, user as users } from "../schema";
+import { lawReviews, laws, lawSuggestions, lessons, lawVersions, policies, submissions, user as users } from "../schema";
 import { AppError, lockLibrary, savePolicy, type PolicyInput } from "../service";
 
 /** Longer than a draft can take, so one still pending past this was cut off. */
@@ -19,7 +19,7 @@ const MAX_NEW = 3;
 
 type Law = typeof laws.$inferSelect;
 export type DraftStatus = "pending" | "done" | "failed";
-const draftStatus = (l: Pick<Law, "draftStatus" | "draftStartedAt">): DraftStatus | null =>
+export const draftStatus = (l: Pick<Law, "draftStatus" | "draftStartedAt">): DraftStatus | null =>
   l.draftStatus === "pending" && Date.now() - (l.draftStartedAt?.getTime() ?? 0) > GIVE_UP ? "failed" : l.draftStatus;
 
 const output = z.object({
@@ -60,7 +60,7 @@ For each suggestion:
 
 Reviewers' time is limited, so an empty list is a good answer when nothing needs to change.`;
 
-const tidy = (s: string, max: number) => (s.trim() && s.trim().length <= max ? s.trim() : null);
+export const tidy = (s: string, max: number) => (s.trim() && s.trim().length <= max ? s.trim() : null);
 
 /** Turns model output into suggestions. Anything it can't back with the official text is dropped, and the policy stays flagged for a person. */
 export function toSuggestions(raw: RawSuggestion[], law: Pick<Law, "id" | "text">, resting: (Policy & { lawChanged: string[] })[]) {
@@ -164,26 +164,33 @@ export async function draftAll(db: Db, lawIds: string[]) {
   }));
 }
 
+/** Where a suggestion came from, in a few words. */
+const from = (s: { lawId: string | null; submissionId: number | null }) => (s.lawId ? sourceOf(s.lawId)?.citation ?? s.lawId : `Submission #${s.submissionId}`);
+
 export async function listSuggestions(db: Db) {
-  const [open, decided, states] = await Promise.all([
-    db.select({ s: lawSuggestions, policy: policies }).from(lawSuggestions).leftJoin(policies, eq(policies.id, lawSuggestions.policyId))
+  const [open, decided, states, learning] = await Promise.all([
+    db.select({ s: lawSuggestions, policy: policies, submission: submissions.title }).from(lawSuggestions).leftJoin(policies, eq(policies.id, lawSuggestions.policyId)).leftJoin(submissions, eq(submissions.id, lawSuggestions.submissionId))
       .where(eq(lawSuggestions.status, "open")).orderBy(desc(lawSuggestions.id)),
     db.select({ s: lawSuggestions, title: policies.title, actorName: users.name }).from(lawSuggestions)
       .leftJoin(policies, eq(policies.id, lawSuggestions.policyId)).leftJoin(users, eq(users.id, lawSuggestions.resolvedBy))
       .where(inArray(lawSuggestions.status, ["approved", "dismissed"])).orderBy(desc(lawSuggestions.resolvedAt)).limit(10),
     db.select({ id: laws.id, draftStatus: laws.draftStatus, draftStartedAt: laws.draftStartedAt }).from(laws).where(ne(laws.draftStatus, "done")),
+    db.select().from(lessons).where(ne(lessons.draftStatus, "done")),
   ]);
-  const drafting = states.map((l) => ({ id: l.id, citation: sourceOf(l.id)?.citation ?? l.id, status: draftStatus(l) }));
+  const drafting = [
+    ...states.map((l) => ({ id: l.id, citation: sourceOf(l.id)?.citation ?? l.id, href: `/library/laws/${l.id}`, status: draftStatus(l) })),
+    ...learning.map((l) => ({ id: `submission-${l.submissionId}`, citation: `submission #${l.submissionId}`, href: `/submissions/${l.submissionId}`, status: draftStatus(l) })),
+  ];
   return {
     aiEnabled: aiEnabled(),
-    open: open.map(({ s, policy }) => ({
-      ...s, citation: sourceOf(s.lawId)?.citation ?? s.lawId,
+    open: open.map(({ s, policy, submission }) => ({
+      ...s, submission, citation: from(s),
       current: policy && { title: policy.title, requirement: policy.requirement, suggestion: policy.suggestion, basis: policy.basis },
       /** Someone edited the policy after this was drafted, so approving it could undo their work. */
       outdated: !!policy && policy.version !== s.policyVersion,
     })),
     decided: decided.map(({ s, title, actorName }) => ({
-      id: s.id, kind: s.kind, status: s.status, policyId: s.policyId, title: title ?? s.proposed?.title ?? "", note: s.note, resolvedAt: s.resolvedAt, actorName, citation: sourceOf(s.lawId)?.citation ?? s.lawId,
+      id: s.id, kind: s.kind, status: s.status, policyId: s.policyId, title: title ?? s.proposed?.title ?? "", note: s.note, resolvedAt: s.resolvedAt, actorName, citation: from(s),
     })),
     drafting: drafting.filter((d) => d.status === "pending"),
     failed: drafting.filter((d) => d.status === "failed"),
@@ -204,7 +211,6 @@ async function claim(tx: Db, id: number) {
 export async function approveSuggestion(db: Db, user: User, id: number, wording: Wording | null) {
   return db.transaction(async (tx) => {
     const s = await claim(tx, id);
-    const law = sourceOf(s.lawId)?.citation ?? s.lawId;
     let policyId = s.policyId;
     let version = s.policyVersion ?? 0;
     let versionIds: number[] = [];
@@ -213,11 +219,11 @@ export async function approveSuggestion(db: Db, user: User, id: number, wording:
       if (p?.version !== s.policyVersion) throw new AppError(409, "This policy was edited after the suggestion was drafted. Draft it again.");
     }
     if (s.proposed) {
-      const note = `${s.kind === "new" ? "Suggested by AI from" : "Update suggested by AI after a review of"} ${law}${wording ? ", edited by the reviewer" : ""}. ${s.reason}`.slice(0, 600);
+      const note = `${s.kind === "new" ? "Suggested by AI from" : "Update suggested by AI after a review of"} ${from(s)}${wording ? ", edited by the reviewer" : ""}. ${s.reason}`.slice(0, 600);
       ({ id: policyId, version, versionIds } = await savePolicy(tx, user, s.policyId, { ...s.proposed, ...wording }, version, note));
     }
     const p = (await tx.query.policies.findFirst({ where: eq(policies.id, policyId!) }))!;
-    if (p.lawChanged.includes(s.lawId)) {
+    if (s.lawId && p.lawChanged.includes(s.lawId)) {
       await tx.update(policies).set({ lawChanged: p.lawChanged.filter((l) => l !== s.lawId) }).where(eq(policies.id, p.id));
       await tx.insert(lawReviews).values({ policyId: p.id, lawIds: [s.lawId], policyVersion: version, actor: user.id, note: `${s.kind === "keep" ? "Still fits" : "Updated"}. ${s.reason}` });
     }

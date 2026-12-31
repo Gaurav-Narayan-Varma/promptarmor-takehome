@@ -27,17 +27,17 @@ function SuggestionsPage() {
   const names = (xs: { citation: string }[]) => xs.map((x) => x.citation).join(", ");
   return (
     <>
-      <PageHead title="Compliance library" sub="What AI suggests when a law changes. Nothing takes effect until you approve it." />
+      <PageHead title="Compliance library" sub="What AI suggests when a law changes, or when a review turns up something no policy covers. Nothing takes effect until you approve it." />
       <LibraryTabs />
       <div className="mb-4 space-y-2" role="status">
         {done && <p className="rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok">{done}</p>}
         {data.drafting.length > 0 && <p className="text-sm text-muted">Drafting suggestions for {names(data.drafting)}. This can take a minute.</p>}
-        {data.failed.length > 0 && <p className="rounded-lg bg-medium-soft px-3 py-2 text-sm text-medium">Suggestions couldn’t be drafted for {names(data.failed)}. Open the law to try again.</p>}
+        {data.failed.length > 0 && <p className="rounded-lg bg-medium-soft px-3 py-2 text-sm text-medium">Some suggestions couldn’t be drafted. Open {data.failed.map((f, i) => <span key={f.id}>{i > 0 && ", "}<Link href={f.href} className="underline">{f.citation}</Link></span>)} to try again.</p>}
         {!data.aiEnabled && <p className="rounded-lg bg-medium-soft px-3 py-2 text-sm text-medium">AI is off, so there are no new suggestions. Policies are still flagged when their law changes.</p>}
       </div>
       {!data.open.length ? (
         <p className="panel px-4 py-12 text-center text-sm text-muted">
-          Nothing is waiting for you. Suggestions appear here when a check finds that a law changed. You can also ask for them from <Link href="/library/laws" className="underline">any law</Link>.
+          Nothing is waiting for you. Suggestions appear here when a law changes, or when you approve something you had to send back for a reason no policy covers. You can also ask for them from <Link href="/library/laws" className="underline">any law</Link>.
         </p>
       ) : <ul className="space-y-4">{data.open.map((s) => <Card key={s.id} s={s} onDone={async (text) => { setDone(text); await mutate(); }} />)}</ul>}
       {data.decided.length > 0 && (
@@ -89,7 +89,7 @@ function Card({ s, onDone }: { s: Item; onDone: (text: string) => Promise<void> 
       <div className="flex flex-wrap items-center gap-2">
         <Chip className={KIND[s.kind][1]}>{KIND[s.kind][0]}</Chip>
         <h2 className="font-semibold">{s.policyId ? <Link href={`/library/${s.policyId}`} className="hover:underline">{title}</Link> : title}</h2>
-        <Link href={`/library/laws/${s.lawId}`} className="text-muted underline sm:ml-auto">{s.citation}</Link>
+        <Link href={s.lawId ? `/library/laws/${s.lawId}` : `/submissions/${s.submissionId}`} title={s.submission ?? undefined} className="text-muted underline sm:ml-auto">{s.citation}</Link>
       </div>
       <p className="mt-2 max-w-3xl">{s.reason}</p>
 
@@ -111,8 +111,8 @@ function Card({ s, onDone }: { s: Item; onDone: (text: string) => Promise<void> 
             <div key={key}><dt className="text-xs font-medium text-muted">{name}</dt><dd className="mt-0.5">{s.current ? <Diff before={s.current[key]} after={p[key]} /> : p[key]}</dd></div>
           ))}
           {s.kind === "new" && <div><dt className="text-xs font-medium text-muted">Applies to</dt><dd className="mt-1 flex items-center gap-2">{scopeText(p)} <SeverityChip value={p.severity} /></dd></div>}
-          <div><dt className="text-xs font-medium text-muted">Official text it would rest on</dt>
-            {quotes.map((b, i) => <dd key={i}><blockquote className="mt-1 border-l-2 border-line-strong pl-3 leading-6 text-muted">{b.quote}</blockquote></dd>)}</div>
+          <div><dt className="text-xs font-medium text-muted">{s.evidence ? "What the reviewer wrote" : "Official text it would rest on"}</dt>
+            {(s.evidence ? [s.evidence] : quotes.map((b) => b.quote)).map((q, i) => <dd key={i}><blockquote className="mt-1 border-l-2 border-line-strong pl-3 leading-6 whitespace-pre-line text-muted">{q}</blockquote></dd>)}</div>
         </dl>
       ))}
 
