@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CHANNELS, LABELS, PRODUCTS, type Channel, type Product, type Severity } from "@/lib/domain";
-import { inScope, scan, type Basis, type Check, type Policy, type PolicySource, type PolicyStatus } from "@/lib/rules";
+import { WORDING } from "@/lib/wording";
+import { inScope, requiresWording, scan, type Basis, type Check, type Policy, type PolicySource, type PolicyStatus } from "@/lib/rules";
 import { SOURCES, sourceOf } from "@/lib/sources";
 import { api, useApi, type ListItem, type PolicyDetail } from "./client";
 import { MarkedCopy } from "./copy";
@@ -89,7 +90,7 @@ function Editor({ policy, detail, reload }: { policy: Policy; detail?: PolicyDet
             <LawPicker value={p.basis} onChange={(basis) => set({ basis })} />
 
             {policy.check === "built_in" ? (
-              <div><p className={label}>How it’s checked</p><p className="text-sm text-muted">A built-in check finds this wording. You can change everything else about the policy. To detect different wording, add another policy.</p></div>
+              <BuiltIn id={policy.id} />
             ) : (
               <fieldset>
                 <legend className={label}>How it’s checked</legend>
@@ -153,6 +154,28 @@ function Scope<T extends string>({ name, all, value, onToggle }: { name: string;
         {all.map((x) => <label key={x} className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="accent-brand" checked={value.includes(x)} onChange={() => onToggle(x)} />{LABELS[x]}</label>)}
       </div>
     </fieldset>
+  );
+}
+
+function BuiltIn({ id }: { id: string }) {
+  const wording = WORDING[id];
+  return (
+    <div>
+      <p className={label}>How it’s checked</p>
+      {wording && (
+        <div className="rounded-lg border border-line p-3 text-sm">
+          <p className="font-medium">{requiresWording(id) ? "Flags copy that has none of these" : "Flags copy that uses any of these"}</p>
+          <ul className="mt-2 space-y-2">
+            {wording.groups.map((g) => (
+              <li key={g[0]} className="flex flex-wrap gap-1.5">{g.map((x) => <span key={x} className="rounded-md bg-subtle px-2 py-0.5">{x}</span>)}</li>
+            ))}
+          </ul>
+          {wording.unless && <p className="mt-3"><span className="font-medium">Not flagged if</span> {wording.unless.text}.</p>}
+          {wording.note && <p className="mt-2 text-muted">{wording.note}</p>}
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted">This check is built in, so its wording can’t be edited. You can change everything else about the policy. To flag other wording, add another policy. When AI is on, it also looks for copy that breaks the policy in different words.</p>
+    </div>
   );
 }
 

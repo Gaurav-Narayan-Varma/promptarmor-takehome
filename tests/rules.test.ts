@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
-import { hasDetector, scan, type Policy, type ScanInput } from "@/lib/rules";
+import { hasDetector, requiresWording, scan, type Policy, type ScanInput } from "@/lib/rules";
 import { STARTER } from "@/lib/starter";
+import { WORDING } from "@/lib/wording";
 import { SOURCES, quoteFound, sourceOf } from "@/lib/sources";
 import snapshot from "@/server/regulations/snapshot.json";
 
@@ -81,6 +82,26 @@ describe("starter library", () => {
     expect(quoteFound("one two three four", "one … four")).toBe(true);
     expect(quoteFound("one two three four", "four … one")).toBe(false);
     expect(quoteFound("must state the rate", "may state the rate")).toBe(false);
+  });
+});
+
+describe("the wording shown for built-in checks", () => {
+  const builtIn = STARTER.filter((p) => p.check === "built_in");
+  const flags = (p: Policy, body: string) => scan({ body, product: p.products[0] ?? "personal_loan", channel: p.channels[0] ?? "landing_page" }, [p]).length > 0;
+  it("covers every built-in policy and nothing else", () => {
+    expect(Object.keys(WORDING).sort()).toEqual(builtIn.map((p) => p.id).sort());
+  });
+  it.each(builtIn.map((p) => [p.id, p] as const))("%s does what the page says", (id, p) => {
+    const { groups, unless } = WORDING[id];
+    for (const phrase of groups.flat()) {
+      expect(flags(p, `Copy. ${phrase}.`), phrase).toBe(!requiresWording(id));
+      if (unless) expect(flags(p, `Copy. ${phrase}. ${unless.example}`), `${phrase} + ${unless.example}`).toBe(false);
+    }
+    if (requiresWording(id)) expect(flags(p, "Copy.")).toBe(true);
+  });
+  it("is honest about what the card check misses", () => {
+    const card = STARTER.find((p) => p.id === "card-trigger")!;
+    for (const missed of ["APR of 19.99%", "No annual fee"]) expect(flags(card, missed), missed).toBe(false);
   });
 });
 

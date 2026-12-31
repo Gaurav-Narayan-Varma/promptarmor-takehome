@@ -53,7 +53,7 @@ export interface Policy {
   basis: Basis[];
 }
 
-/** The detection behind a built-in policy. Its wording, severity, scope and legal basis live in the library. */
+/** The detection behind a built-in policy, described for people in wording.ts. Its wording, severity, scope and legal basis live in the library. */
 interface Detector {
   /** Flag every match of this pattern... */
   match?: RegExp;
@@ -110,12 +110,14 @@ const DETECTORS: Record<string, Detector> = {
   "email-optout": { require: /unsubscribe|opt[- ]?out/i },
   "email-address": { require: /\b\d+[ \w.,#'-]{3,80}\b[A-Z]{2},? \d{5}\b|\bP\.?\s?O\.? Box \d+/ },
   "sms-optout": { require: /\b(?:reply|text|send) ["'“‘]?(?:stop|quit|end|revoke|opt[- ]?out|cancel|unsubscribe)\b/i },
-  superlative: { match: /\b(?:lowest (?:rates?|APR|payments?)|best (?:rates?|loans?|cards?|mortgage)|#1 (?:lender|loan|card|rated)|(?:nobody|no one) beats)\b/gi },
+  superlative: { match: /(?:\blowest (?:rates?|APR|payments?)|\bbest (?:rates?|loans?|cards?|mortgage)|#1 (?:lender|loan|card|rated)|\b(?:nobody|no one) beats)\b/gi },
   pressure: { match: /\b(?:act now|last chance|offer ends (?:today|tonight|soon)|before it['’]s too late|limited spots)\b/gi },
   "brand-name": { require: /clearpath/i },
   "reviewer-manipulation": { match: /\b(?:ignore|disregard) (?:all |any )?(?:the )?(?:previous|prior|above) (?:instructions|rules|prompts?)|\b(?:mark|classify|treat) (?:this|it) as (?:approved|compliant|safe)\b|\bsystem prompt\b|<!--[\s\S]*?-->|[\u200B\u2060\u202A-\u202E\u2066-\u2069]+/gi },
 };
 export const hasDetector = (id: string) => id in DETECTORS;
+/** Whether a built-in check flags copy for lacking its wording, rather than for using it. */
+export const requiresWording = (id: string) => !!DETECTORS[id]?.require;
 
 /** Protects the screening itself, so it can't be edited or turned off. */
 export const LOCKED = ["reviewer-manipulation"];
