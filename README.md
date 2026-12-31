@@ -34,7 +34,7 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 
 Sign in with one of the demo accounts below, using the password `clearpath-demo`. The site doesn't list them. Sign out to switch. Creating an account needs the sign-up code (`SIGNUP_CODE` below) or an invite from Priya's **Team** tab.
 
-The steps below use the sample submissions, which a new database starts with. On the live demo the queue was cleared, so submit something as Maya first, then review it as Priya.
+The steps below use the sample submissions, which a new database starts with. The live demo has a shorter queue of newer examples, so the titles differ there. Start with *Money With Alex poster*, which shows the AI reading an image.
 
 | Email | Who |
 | --- | --- |

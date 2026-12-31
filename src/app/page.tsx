@@ -1,4 +1,4 @@
-import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, ScanSearch, ScrollText, type LucideIcon } from "lucide-react";
+import { BellRing, BookOpenText, FileText, GitCompareArrows, ImageUp, ListOrdered, MessageSquareText, ScanSearch, ScrollText, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { LogoCarousel } from "@/components/customers";
 import { HeroPanel } from "@/components/hero-panel";
@@ -15,6 +15,7 @@ const FEATURES: [string, LucideIcon, string, string][] = [
   ["review-workspace", MessageSquareText, "Review workspace", "Copy, findings and history on one page. Confirm the issues and the feedback note is drafted for you."],
   ["versions", GitCompareArrows, "Version comparison", "Read only what changed. Wording issues you already dismissed stay dismissed."],
   ["audit-log-and-insights", ScrollText, "Audit log and insights", "Every decision, with who, when and which version. Export it, or see where the time goes."],
+  ["workspace-and-team", Users, "Workspace management", "Invite reviewers, internal marketers, and corporate or independent affiliates. Each role sees only the work it should, and the owner can change roles at any time."],
 ];
 
 export default function Landing() {
@@ -41,7 +42,7 @@ export default function Landing() {
           <h2 className="font-display text-4xl sm:text-5xl">Key features</h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([doc, Icon, title, text]) => (
-              <li key={title}>
+              <li key={title} className="lg:last:col-span-3">
                 <Link href={`/docs/${doc}`} className="block h-full rounded-2xl border border-line bg-panel p-6 hover:border-line-strong">
                   <Icon className="size-5 text-accent" aria-hidden />
                   <h3 className="mt-5 font-display text-lg">{title}</h3>
