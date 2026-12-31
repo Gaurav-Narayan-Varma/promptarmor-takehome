@@ -47,7 +47,6 @@ const FIXES: Record<number, string> = {
   402: "The OpenRouter account or key is out of credits.",
   403: "OpenRouter refused the request. Check the key's permissions and limits.",
   404: "OpenRouter has no provider for this model. Check OPENROUTER_MODEL and your OpenRouter privacy settings.",
-  429: "OpenRouter is limiting requests. Try again in a minute.",
 };
 export class AiError extends Error {}
 
@@ -56,35 +55,60 @@ interface Completion {
   choices?: { error?: { code?: number; message?: string }; finish_reason?: string | null; message?: { content?: string | null } }[];
 }
 
-/** One request to OpenRouter, answered as JSON in the given shape. */
+/** Limits usually reset each minute. Waiting this long still leaves time to answer before a scan counts as failed. */
+const MAX_WAIT = 90_000;
+
+/** How long to wait before asking again, or null if asking again won't help. */
+function retryDelay(status: number, headers: Headers, attempt: number): number | null {
+  if (headers.get("x-should-retry") === "false") return null;
+  const after = Number(headers.get("retry-after"));
+  // A 402 without this header means the account is out of credits, not just busy.
+  if (![429, 503].includes(status) && !(status === 402 && after > 0)) return null;
+  const reset = Number(headers.get("x-ratelimit-reset")) - Date.now();
+  const wait = after > 0 ? after * 1000 : reset > 0 ? reset : 2000 * 2 ** attempt;
+  // Spread out, so requests that were refused together don't all come back together.
+  return wait + Math.random() * 1000;
+}
+
+/** One answer from OpenRouter, as JSON in the given shape. Waits and asks again when it's limiting requests. */
 async function complete(schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
-  const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: { authorization: `Bearer ${key()}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      model: model(),
-      messages,
-      max_tokens: 16000,
-      reasoning: { effort: "low" },
-      response_format: { type: "json_schema", json_schema: { name: "findings", strict: true, schema } },
-      // Only use providers that hold the answer to the schema.
-      provider: { require_parameters: true },
-    }),
-    signal: AbortSignal.timeout(50_000),
+  const giveUpAt = Date.now() + MAX_WAIT;
+  const request = JSON.stringify({
+    model: model(),
+    messages,
+    max_tokens: 16000,
+    reasoning: { effort: "low" },
+    response_format: { type: "json_schema", json_schema: { name: "findings", strict: true, schema } },
+    // Only use providers that hold the answer to the schema.
+    provider: { require_parameters: true },
   });
-  const data = (await r.json().catch(() => null)) as Completion | null;
-  const choice = data?.choices?.[0];
-  // A failure while the model is answering arrives inside a 200.
-  const error = data?.error ?? choice?.error;
-  if (!r.ok || error) {
-    const code = error?.code ?? r.status;
-    throw new AiError(FIXES[code] ?? `OpenRouter returned an error (${code}): ${error?.message ?? "no details"}`);
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key()}`, "content-type": "application/json" },
+      body: request,
+      signal: AbortSignal.timeout(50_000),
+    });
+    const data = (await r.json().catch(() => null)) as Completion | null;
+    const choice = data?.choices?.[0];
+    // A failure while the model is answering arrives inside a 200.
+    const error = data?.error ?? choice?.error;
+    if (!r.ok || error) {
+      const code = error?.code ?? r.status;
+      const wait = retryDelay(code, r.headers, attempt);
+      if (wait !== null && Date.now() + wait < giveUpAt) {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        continue;
+      }
+      const details = error?.message ?? "no details";
+      throw new AiError(FIXES[code] ?? (code === 429 ? `OpenRouter is still limiting requests: ${details}` : `OpenRouter returned an error (${code}): ${details}`));
+    }
+    // Cut off or refused: a partial answer must never look like a clean result.
+    if (choice?.finish_reason !== "stop" || !choice.message?.content) {
+      throw new AiError(`AI screening returned no usable output (${choice?.finish_reason ?? "empty"}).`);
+    }
+    return JSON.parse(choice.message.content);
   }
-  // Cut off or refused: a partial answer must never look like a clean result.
-  if (choice?.finish_reason !== "stop" || !choice.message?.content) {
-    throw new AiError(`AI screening returned no usable output (${choice?.finish_reason ?? "empty"}).`);
-  }
-  return JSON.parse(choice.message.content);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STARTER } from "@/lib/starter";
 import { aiEnabled, aiScan } from "@/server/ai";
 
@@ -46,16 +46,60 @@ it("explains key and credit problems", async () => {
 });
 
 it("never treats a failed, cut off or refused answer as a clean result", async () => {
-  reply({ error: { code: 503, message: "provider down" } });
+  reply({ error: { code: 502, message: "provider down" } });
   await expect(run()).rejects.toThrow("provider down");
-  reply({ choices: [{ finish_reason: "error", error: { code: 429 }, message: { content: '{"findings":[]}' } }] });
-  await expect(run()).rejects.toThrow("limiting requests");
+  reply({ choices: [{ finish_reason: "error", error: { code: 500, message: "broke off" }, message: { content: '{"findings":[]}' } }] });
+  await expect(run()).rejects.toThrow("broke off");
   answer('{"findings":[]}', "length");
   await expect(run()).rejects.toThrow("no usable output");
   answer("", "content_filter");
   await expect(run()).rejects.toThrow("no usable output");
   answer('{"findings":[{"policy_id":"made-up","quote":null,"rationale":"","suggestion":""}]}');
   await expect(run()).rejects.toThrow();
+});
+
+describe("when OpenRouter limits requests", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const refuse = (headers: Record<string, string> = {}, status = 429) =>
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({ error: { code: status, message: "new accounts are limited" } }), { status, headers }));
+
+  it("waits until the limit resets, then finishes", async () => {
+    refuse({ "x-ratelimit-reset": String(Date.now() + 40_000) });
+    answer('{"findings":[]}');
+    const result = run();
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(await result).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows Retry-After, including when too much is in flight", async () => {
+    refuse({ "retry-after": "5" }, 402);
+    answer('{"findings":[]}');
+    const result = run();
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(await result).toEqual([]);
+  });
+
+  it("gives up in the end, with OpenRouter's reason", async () => {
+    for (let i = 0; i < 10; i++) refuse();
+    const result = expect(run()).rejects.toThrow("still limiting requests: new accounts are limited");
+    await vi.advanceTimersByTimeAsync(90_000);
+    await result;
+    expect(fetchMock.mock.calls.length).toBeLessThan(8);
+  });
+
+  it("doesn't wait when that can't help", async () => {
+    refuse({ "x-should-retry": "false" });
+    await expect(run()).rejects.toThrow("limiting requests");
+    refuse({ "retry-after": "3600" });
+    await expect(run()).rejects.toThrow("limiting requests");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 it("is off without a key", () => {

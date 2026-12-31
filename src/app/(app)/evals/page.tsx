@@ -47,6 +47,7 @@ function Evals() {
   const compliant = rows.filter((r) => !r.c.breaks.length);
   const needAi = violations.filter((r) => r.needsAi && !right(r.verdict)).length;
   const done = Object.keys(ai).length;
+  const missing = done > 0 ? EVALS.length - done : 0;
   const shown = rows.filter((r) =>
     (!product || r.c.product === product) &&
     (view === "all" || (view === "wrong" ? !right(r.verdict) : (view === "violations") === r.c.breaks.length > 0)));
@@ -55,8 +56,10 @@ function Evals() {
   async function runAi() {
     setRunning(true);
     setFailed("");
-    setAi({});
-    const queue = [...EVALS];
+    // After a run with failures, check only the ads still missing an answer.
+    if (!missing) setAi({});
+    const queue = EVALS.filter((c) => !missing || !ai[c.id]);
+    const total = queue.length;
     const errors: string[] = [];
     const worker = async () => {
       for (let c = queue.shift(); c; c = queue.shift()) {
@@ -65,7 +68,7 @@ function Evals() {
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    if (errors.length) setFailed(`The AI check failed on ${errors.length} of ${EVALS.length} ads, so their results show the wording checks only. ${errors[0]}`);
+    if (errors.length) setFailed(`The AI check failed on ${errors.length} of ${total} ads, so their results show the wording checks only. ${errors[0]}`);
     setRunning(false);
   }
 
@@ -73,8 +76,8 @@ function Evals() {
     <>
       <PageHead title="Evals" sub="How well screening does on ads where the right answer is already known. Scored against your library as it is now, so editing a policy can change the result.">
         {data.aiEnabled && (
-          <button className="btn" disabled={running} onClick={runAi} title={`Makes ${EVALS.length} requests on your OpenRouter key`}>
-            {running ? `Checking ${done} of ${EVALS.length}…` : done ? "Run AI again" : "Run with AI"}
+          <button className="btn" disabled={running} onClick={runAi} title={`Makes ${missing || EVALS.length} requests on your OpenRouter key`}>
+            {running ? `Checking ${done} of ${EVALS.length}…` : missing ? `Check the ${missing} that failed` : done ? "Run AI again" : "Run with AI"}
           </button>
         )}
       </PageHead>
@@ -88,7 +91,7 @@ function Evals() {
       <dl className="panel mb-6 grid divide-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
         <Stat label="Violations caught" value={score(violations)} note="Flagged under a policy the ad breaks" />
         <Stat label="Compliant ads passed" value={score(compliant)} note="Nothing flagged at all" />
-        <Stat label="Checked with" value={running ? "Running AI…" : done ? "Wording and AI" : "Wording only"} note={done && !running ? `AI finished ${done} of ${EVALS.length} ads` : "Runs each time you open this page"} />
+        <Stat label="Checked with" value={running ? "Running AI…" : done ? "Wording and AI" : "Wording only"} note={running ? "Can pause for a minute when OpenRouter limits requests" : done ? `AI finished ${done} of ${EVALS.length} ads` : "Runs each time you open this page"} />
       </dl>
       <div className="panel mb-6 overflow-x-auto">
         <table className="w-full min-w-[640px]">
