@@ -5,9 +5,8 @@ import { Chip } from "./ui";
 
 export const SOURCE_LABEL: Record<PolicySource, string> = { regulation: "Regulatory", company: "Company" };
 export const STATUS_LABEL: Record<PolicyStatus, string> = { active: "Active", draft: "Draft", off: "Off" };
-export const CHECK_LABEL: Record<Check, string> = {
-  built_in: "Built-in check", flag: "Flags phrases", require: "Requires wording", judgement: "Needs judgement",
-};
+const PHRASES = "Keyword / phrase based";
+export const CHECK_LABEL: Record<Check, string> = { built_in: PHRASES, flag: PHRASES, require: PHRASES, judgement: "AI-based" };
 const STATUS: Record<PolicyStatus, string> = { active: "bg-ok-soft text-ok", draft: "bg-medium-soft text-medium", off: "bg-low-soft text-low" };
 export const PolicyStatusChip = ({ value }: { value: PolicyStatus }) => <Chip className={STATUS[value]}>{STATUS_LABEL[value]}</Chip>;
 

@@ -41,7 +41,7 @@ function Library() {
       )}
       {!data.aiEnabled && judgement > 0 && (
         <p className="mb-4 rounded-lg bg-medium-soft px-3 py-2 text-sm text-medium">
-          AI screening is off, so {judgement} {judgement === 1 ? "policy that needs" : "policies that need"} judgement can’t be checked automatically. Reviewers see them as a checklist instead.
+          AI screening is off, so {judgement} AI-based {judgement === 1 ? "policy" : "policies"} can’t be checked automatically. Reviewers see them as a checklist instead.
         </p>
       )}
       <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -8,7 +8,7 @@ import { inScope, requiresWording, scan, type Basis, type Check, type Policy, ty
 import { SOURCES, sourceOf } from "@/lib/sources";
 import { api, useApi, type ListItem, type PolicyDetail } from "./client";
 import { MarkedCopy } from "./copy";
-import { SOURCE_LABEL, STATUS_LABEL } from "./policy";
+import { CHECK_LABEL, SOURCE_LABEL, STATUS_LABEL } from "./policy";
 import { ReviewerOnly } from "./shell";
 import { ErrorNote, Loading, PageHead, dateTime, day } from "./ui";
 
@@ -29,9 +29,9 @@ function Existing({ id }: { id: string }) {
 }
 
 const CHECKS: [Exclude<Check, "built_in">, string, string][] = [
-  ["flag", "Flag these phrases", "Raises an issue when the copy uses one of them."],
-  ["require", "Require this wording", "Raises an issue when none of them appear."],
-  ["judgement", "Use judgement", "AI reads the policy and decides if the copy breaks it. When AI is off, the reviewer gets a checklist."],
+  ["flag", `${CHECK_LABEL.flag}: flag these phrases`, "Raises an issue when the copy uses one of them."],
+  ["require", `${CHECK_LABEL.require}: require this wording`, "Raises an issue when none of them appear."],
+  ["judgement", CHECK_LABEL.judgement, "AI reads the policy and decides if the copy breaks it. When AI is off, the reviewer gets a checklist."],
 ];
 const label = "mb-1 block text-sm font-medium";
 
@@ -164,7 +164,8 @@ function BuiltIn({ id }: { id: string }) {
       <p className={label}>How it’s checked</p>
       {wording && (
         <div className="rounded-lg border border-line p-3 text-sm">
-          <p className="font-medium">{requiresWording(id) ? "Flags copy that has none of these" : "Flags copy that uses any of these"}</p>
+          <p className="font-medium">{CHECK_LABEL.built_in}</p>
+          <p className="mt-1 text-muted">{requiresWording(id) ? "Flags copy that has none of these" : "Flags copy that uses any of these"}</p>
           <ul className="mt-2 space-y-2">
             {wording.groups.map((g) => (
               <li key={g[0]} className="flex flex-wrap gap-1.5">{g.map((x) => <span key={x} className="rounded-md bg-subtle px-2 py-0.5">{x}</span>)}</li>
@@ -267,7 +268,7 @@ function Impact({ policy }: { policy: Policy }) {
     return (
       <section className="panel p-4 text-sm">
         <h2 className="font-semibold">In the queue now</h2>
-        <p className="mt-2 text-muted">This would apply to {covered.length} open {covered.length === 1 ? "submission" : "submissions"}. There’s no preview, because each one needs judgement.</p>
+        <p className="mt-2 text-muted">This would apply to {covered.length} open {covered.length === 1 ? "submission" : "submissions"}. There’s no preview, because AI reads each one.</p>
       </section>
     );
   const ready = policy.check === "built_in" || policy.phrases.length > 0;
