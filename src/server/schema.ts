@@ -1,5 +1,6 @@
-import { bigint, boolean, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { AiStatus, Channel, FindingStatus, Lane, Product, Role, Severity, Status } from "@/lib/domain";
+import type { Hit, Verdict } from "@/lib/evals";
 import type { Basis, Check, Policy, PolicySource, PolicyStatus } from "@/lib/rules";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -154,6 +155,31 @@ export const lawReviews = pgTable("law_reviews", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+export const evalRuns = pgTable("eval_runs", {
+  id: serial("id").primaryKey(),
+  dataset: text("dataset").notNull(),
+  /** The ads in the dataset when the run started, so later changes to it don't rewrite this run. */
+  caseIds: jsonb("case_ids").$type<string[]>().notNull(),
+  /** Null when only the wording checks ran. */
+  model: text("model"),
+  libraryRevision: integer("library_revision").notNull(),
+  status: text("status").$type<"running" | "finished" | "stopped">().notNull(),
+  startedBy: text("started_by").notNull().references(() => user.id),
+  startedAt: ts("started_at").notNull().defaultNow(),
+  /** When work last started: later than startedAt if someone resumed the run. */
+  activeSince: ts("active_since").notNull().defaultNow(),
+  finishedAt: ts("finished_at"),
+});
+
+/** One row per ad checked: either a verdict or the reason it failed. */
+export const evalResults = pgTable("eval_results", {
+  runId: integer("run_id").notNull().references(() => evalRuns.id),
+  caseId: text("case_id").notNull(),
+  hits: jsonb("hits").$type<Hit[]>().notNull(),
+  verdict: text("verdict").$type<Verdict>(),
+  error: text("error"),
+}, (t) => [primaryKey({ columns: [t.runId, t.caseId] })]);
+
 // ---- Better Auth. Property names are fixed by the library. ----
 
 export const user = pgTable("users", {
@@ -287,6 +313,16 @@ CREATE TABLE IF NOT EXISTS law_notices (
 CREATE TABLE IF NOT EXISTS law_reviews (
   id serial PRIMARY KEY, policy_id text NOT NULL REFERENCES policies(id), law_ids jsonb NOT NULL, policy_version integer NOT NULL,
   actor text NOT NULL, note text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS eval_runs (
+  id serial PRIMARY KEY, dataset text NOT NULL, case_ids jsonb NOT NULL, model text, library_revision integer NOT NULL,
+  status text NOT NULL, started_by text NOT NULL REFERENCES users(id), started_at timestamptz NOT NULL DEFAULT now(),
+  active_since timestamptz NOT NULL DEFAULT now(), finished_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS eval_runs_one_running ON eval_runs (status) WHERE status = 'running';
+CREATE TABLE IF NOT EXISTS eval_results (
+  run_id integer NOT NULL REFERENCES eval_runs(id), case_id text NOT NULL, hits jsonb NOT NULL, verdict text, error text,
+  PRIMARY KEY (run_id, case_id)
 );
 ALTER TABLE policies ADD COLUMN IF NOT EXISTS basis jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE policies ADD COLUMN IF NOT EXISTS law_changed jsonb NOT NULL DEFAULT '[]';

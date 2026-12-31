@@ -7,7 +7,7 @@ import type { User } from "@/lib/domain";
 import { authClient, hardNavigate } from "./auth-client";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme";
-import { UserProvider, useApi, useUser } from "./client";
+import { UserProvider, useApi, useRuns, useUser } from "./client";
 
 type NavItem = [string, string, LucideIcon];
 const REVIEWER: NavItem[] = [
@@ -34,6 +34,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [error, setError] = useState(false);
   const { data: health } = useApi<{ ephemeral: boolean }>("/health", { revalidateOnFocus: false });
+  const run = useRuns(user.role === "reviewer").data?.runs.find((r) => r.status === "running");
   const main = user.role === "reviewer" ? REVIEWER : SUBMITTER;
   const reporting = user.role === "reviewer" ? REPORTING : [];
   const current = (href: string) => (path === href || path.startsWith(`${href}/`) ? "page" : undefined);
@@ -42,6 +43,11 @@ function Frame({ children }: { children: React.ReactNode }) {
     <Link key={href} href={href} aria-current={current(href)}
       className="mb-0.5 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium text-low hover:bg-subtle hover:text-ink aria-[current=page]:bg-emphasis aria-[current=page]:text-ink">
       <Icon className="size-4" aria-hidden />{label}
+      {href === "/evals" && run && (
+        <span className="ml-auto flex items-center gap-1.5 text-xs font-normal text-muted tabular-nums">
+          <span className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" aria-hidden /><span className="sr-only">Running: </span>{run.checked + run.failed}/{run.total}
+        </span>
+      )}
     </Link>
   );
 
@@ -82,7 +88,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-canvas md:hidden">
         {[...main, ...reporting].map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={current(href)} className="flex flex-1 flex-col items-center gap-1 py-2.5 text-xs text-muted aria-[current=page]:font-medium aria-[current=page]:text-ink">
-            <Icon className="size-5" aria-hidden />{label}
+            <span className="relative"><Icon className="size-5" aria-hidden />{href === "/evals" && run && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent"><span className="sr-only">A run is going.</span></span>}</span>{label}
           </Link>
         ))}
       </nav>

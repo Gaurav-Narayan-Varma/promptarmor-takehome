@@ -43,6 +43,7 @@ export function Loading({ error }: { error?: Error }) {
 export function relative(iso: string) {
   const mins = Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
   const abs = Math.abs(mins);
+  if (!abs) return "just now";
   const text = abs < 60 ? `${abs}m` : abs < 48 * 60 ? `${Math.round(abs / 60)}h` : `${Math.round(abs / 1440)}d`;
   return mins < 0 ? `${text} ago` : `in ${text}`;
 }

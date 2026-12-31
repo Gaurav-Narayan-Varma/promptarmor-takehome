@@ -91,7 +91,8 @@ Next.js (App Router), a Hono API mounted at `/api`, Better Auth, Drizzle, and Po
 ```
 content/docs           The public docs at /docs (Fumadocs). Add an .mdx file and list it in meta.json
 src/lib/rules.ts       Wording checks. Pure, so the browser and server run the same ones
-src/lib/evals.ts       The answer key behind the Evals tab, with a source for every real case
+src/lib/evals.ts       The answer key behind the Evals tab, with a source for every real case, and the datasets
+src/server/evals.ts    Eval runs: background work, saved results, one AI run at a time
 src/lib/starter.ts     Starter policies and the passages of law they quote
 src/lib/sources.ts     Every law the library fetches
 src/lib/risk.ts        Risk score, lanes, due dates, approval gate
@@ -110,6 +111,7 @@ Decisions worth knowing about:
 - **Policies use plain phrases, not patterns**, so a typo can't break or stall screening. Every edit is a new version with a reason, in an append-only table.
 - **Failure means more review, not less.** If AI screening fails, the item stays out of the fast lane and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
+- **Eval runs work in the background** with Next.js `after()`, saving each result to Postgres. The host stops background work after five minutes, so a longer run ends as "stopped" and someone has to resume it. It keeps the answers it has. A job queue such as Inngest would resume by itself.
 - **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is a submitter who sees only their own work. Reviewer access has to be granted in the database (`role` in `users`).
 - **The audit log is append-only in the database**, enforced by a trigger as well as the API.
 

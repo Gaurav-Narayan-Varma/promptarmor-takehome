@@ -7,7 +7,7 @@ const key = () => process.env.OPENROUTER_API_KEY?.trim();
 export const aiEnabled = () => !!key();
 
 /** Any OpenRouter model that supports structured outputs works here. */
-const model = () => process.env.OPENROUTER_MODEL?.trim() || "anthropic/claude-opus-5.6";
+export const aiModel = () => process.env.OPENROUTER_MODEL?.trim() || "anthropic/claude-opus-5.6";
 
 const outputFor = (ids: string[]) =>
   z.object({
@@ -74,7 +74,7 @@ function retryDelay(status: number, headers: Headers, attempt: number): number |
 async function complete(schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
   const giveUpAt = Date.now() + MAX_WAIT;
   const request = JSON.stringify({
-    model: model(),
+    model: aiModel(),
     messages,
     max_tokens: 16000,
     reasoning: { effort: "low" },

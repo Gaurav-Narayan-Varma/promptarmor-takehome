@@ -1,15 +1,14 @@
 import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import type { AiStatus, Channel, Product, User } from "@/lib/domain";
-import { EVALS } from "@/lib/evals";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
 import { quoteFound, sourceOf } from "@/lib/sources";
-import { AiError, aiEnabled, aiScan } from "./ai";
+import { aiEnabled, aiScan } from "./ai";
 import type { Db } from "./db";
 import { events, findings, lawReviews, laws, policies, policyVersions, submissions, user as users, versions } from "./schema";
 
 export class AppError extends Error {
-  constructor(public status: 400 | 403 | 404 | 409 | 502, message: string) {
+  constructor(public status: 400 | 403 | 404 | 409, message: string) {
     super(message);
   }
 }
@@ -60,7 +59,7 @@ async function reassess(db: Db, submissionId: number) {
 const LIBRARY_LOCK = 727402;
 export const lockLibrary = (tx: Db) => tx.execute(sql`select pg_advisory_xact_lock(${LIBRARY_LOCK})`);
 
-async function library(db: Db) {
+export async function library(db: Db) {
   const [all, [{ revision }]] = await Promise.all([
     db.select().from(policies).where(eq(policies.status, "active")).orderBy(policies.id),
     db.select({ revision: sql<number>`coalesce(max(${policyVersions.id}), 0)::int` }).from(policyVersions),
@@ -327,17 +326,6 @@ export async function savePolicy(db: Db, user: User, id: string | null, input: P
     const scopes = [before, next].filter((p) => p?.status === "active") as Policy[];
     const versionIds = scopes.length ? await rescreen(tx, user.id, scopes, `Policy changed: ${next.title}`) : [];
     return { id: next.id, version: next.version, versionIds };
-  });
-}
-
-/** What the AI adds for one eval case, on top of the wording checks. Nothing is stored. */
-export async function evalAi(db: Db, id: string): Promise<RawFinding[]> {
-  const c = EVALS.find((c) => c.id === id);
-  if (!c) throw new AppError(404, "Eval case not found.");
-  if (!aiEnabled()) throw new AppError(409, "AI screening is off.");
-  const scoped = (await library(db)).policies.filter((p) => inScope(p, c));
-  return aiScan(c, scoped, scan(c, scoped)).catch((e) => {
-    throw e instanceof AiError ? new AppError(502, e.message) : e;
   });
 }
 

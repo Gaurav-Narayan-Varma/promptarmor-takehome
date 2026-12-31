@@ -291,6 +291,20 @@ const COMPLIANT: EvalCase[] = [
 
 export const EVALS: EvalCase[] = [...VIOLATIONS, ...COMPLIANT];
 
+export interface Dataset { id: string; name: string; about: string; cases: EvalCase[] }
+const forProduct = (id: Product, name: string): Dataset => ({
+  id, name, about: "10 violations and 10 compliant ads for this product.", cases: EVALS.filter((c) => c.product === id),
+});
+/** Slices of the answer key. An ad can be in more than one. */
+export const DATASETS: Dataset[] = [
+  { id: "all", name: "Full answer key", about: "Every ad, across all three products. The one to run before relying on a policy change.", cases: EVALS },
+  { id: "real", name: "Real enforcement cases", about: "Violations from CFPB, FDIC and court records only. Shows what screening would have caught.", cases: VIOLATIONS.filter((c) => c.origin !== "written") },
+  { id: "compliant", name: "Compliant ads", about: "Ads that should pass untouched. Shows how often screening raises a false alarm.", cases: COMPLIANT },
+  forProduct("personal_loan", "Personal loans"),
+  forProduct("credit_card", "Credit cards"),
+  forProduct("mortgage_prequal", "Mortgage prequalification"),
+];
+
 export type Hit = Pick<RawFinding, "ruleId" | "title" | "quote">;
 /** other: the wording was flagged, but for something the source doesn't complain about. */
 export type Verdict = "caught" | "other" | "missed" | "passed" | "false_alarm";

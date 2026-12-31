@@ -1,6 +1,7 @@
-import { expect, it, vi } from "vitest";
-import { PRODUCTS } from "@/lib/domain";
-import { EVALS, judge, type EvalCase } from "@/lib/evals";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { PRODUCTS, USERS } from "@/lib/domain";
+import { DATASETS, EVALS, judge, type EvalCase } from "@/lib/evals";
 import { inScope } from "@/lib/rules";
 import { STARTER } from "@/lib/starter";
 
@@ -9,7 +10,9 @@ const on = vi.hoisted(() => ({ ai: true }));
 vi.mock("@/server/ai", async (original) => ({ ...(await original<typeof import("@/server/ai")>()), aiEnabled: () => on.ai, aiScan }));
 vi.stubEnv("DATABASE_URL", "");
 const { getDb } = await import("@/server/db");
-const svc = await import("@/server/service");
+const { listRuns, resumeRun, runDetail, startRun } = await import("@/server/evals");
+const { evalRuns, policyVersions } = await import("@/server/schema");
+const priya = USERS.find((u) => u.id === "priya")!;
 
 it("has 10 violations and 10 compliant ads per product", () => {
   expect(new Set(EVALS.map((c) => c.id)).size).toBe(EVALS.length);
@@ -41,15 +44,71 @@ it("counts a violation as caught only for the right reason", () => {
   expect(judge(good, [hit("b", null)])).toBe("false_alarm");
 });
 
-it("runs the AI on one case with only the policies in scope", async () => {
-  const db = await getDb();
-  aiScan.mockResolvedValueOnce([]);
-  await svc.evalAi(db, "loan-hidden-fees");
-  const [input, policies] = aiScan.mock.calls[0];
-  expect(input.body).toBe("No hidden fees");
-  expect(policies.map((p: { id: string }) => p.id)).toContain("clear-disclosures");
-  expect(policies.map((p: { id: string }) => p.id)).not.toContain("fixed-rate");
-  await expect(svc.evalAi(db, "nope")).rejects.toThrow("not found");
-  on.ai = false;
-  await expect(svc.evalAi(db, "loan-hidden-fees")).rejects.toThrow("off");
+it("fills every dataset with cases from the answer key", () => {
+  expect(DATASETS.map((d) => [d.id, d.cases.length])).toEqual([["all", 60], ["real", 25], ["compliant", 30], ["personal_loan", 20], ["credit_card", 20], ["mortgage_prequal", 20]]);
+});
+
+describe("runs", () => {
+  beforeEach(() => { on.ai = true; aiScan.mockReset().mockResolvedValue([]); });
+
+  it("finishes wording checks straight away, without the AI", async () => {
+    const db = await getDb();
+    on.ai = false;
+    const { id, work } = await startRun(db, priya, "all", false);
+    expect(work).toBeUndefined();
+    expect(await runDetail(db, id)).toMatchObject({ status: "finished", model: null, checked: 60, failed: 0, violations: 30, compliant: 30, starter: "Priya Shah", libraryChanged: false });
+    expect(aiScan).not.toHaveBeenCalled();
+    await expect(startRun(db, priya, "all", true)).rejects.toThrow("off");
+    await expect(startRun(db, priya, "nope", false)).rejects.toThrow("not found");
+  });
+
+  it("saves AI results as they arrive, and allows one AI run at a time", async () => {
+    const db = await getDb();
+    aiScan.mockImplementation(async (input) => (input.body === "No hidden fees" ? [{ ruleId: "clear-disclosures", title: "t", quote: "No hidden fees" }] : []));
+    const { id, work } = await startRun(db, priya, "real", true);
+    expect((await listRuns(db))[0]).toMatchObject({ id, status: "running", checked: 0, total: 25 });
+    await expect(startRun(db, priya, "all", true)).rejects.toThrow("still going");
+    await expect(resumeRun(db, id)).rejects.toThrow("already going");
+    await work!();
+    const run = await runDetail(db, id);
+    expect(run).toMatchObject({ status: "finished", checked: 25 });
+    expect(run.results.find((r) => r.caseId === "loan-hidden-fees")!.verdict).toBe("caught");
+    const [input, policies] = aiScan.mock.calls.find(([i]) => i.body === "No hidden fees")!;
+    expect(input.product).toBe("personal_loan");
+    expect(policies.map((p: { id: string }) => p.id)).not.toContain("fixed-rate");
+  });
+
+  it("keeps good answers and checks only the failed ads again", async () => {
+    const db = await getDb();
+    aiScan.mockRejectedValueOnce(new Error("secret detail")).mockRejectedValueOnce(new Error("x"));
+    const { id, work } = await startRun(db, priya, "credit_card", true);
+    await work!();
+    const first = await runDetail(db, id);
+    expect(first).toMatchObject({ status: "finished", checked: 18, failed: 2 });
+    expect(JSON.stringify(first)).not.toContain("secret detail");
+    aiScan.mockClear();
+    await (await resumeRun(db, id))();
+    expect(aiScan).toHaveBeenCalledTimes(2);
+    expect(await runDetail(db, id)).toMatchObject({ status: "finished", checked: 20, failed: 0 });
+  });
+
+  it("shows a run that was cut off as stopped, and lets it or another start", async () => {
+    const db = await getDb();
+    const { id } = await startRun(db, priya, "credit_card", true); // its work never runs
+    await db.update(evalRuns).set({ activeSince: new Date(Date.now() - 400_000) }).where(eq(evalRuns.id, id));
+    expect((await runDetail(db, id)).status).toBe("stopped");
+    await (await resumeRun(db, id))();
+    expect(await runDetail(db, id)).toMatchObject({ status: "finished", checked: 20 });
+  });
+
+  it("won't mix two versions of the library in one score", async () => {
+    const db = await getDb();
+    aiScan.mockRejectedValueOnce(new Error("x"));
+    const { id, work } = await startRun(db, priya, "credit_card", true);
+    await work!();
+    const [v] = await db.select().from(policyVersions).limit(1);
+    await db.insert(policyVersions).values({ policyId: v.policyId, version: 99, snapshot: v.snapshot, note: "test", actor: "priya" });
+    expect((await runDetail(db, id)).libraryChanged).toBe(true);
+    await expect(resumeRun(db, id)).rejects.toThrow("policies have changed");
+  });
 });

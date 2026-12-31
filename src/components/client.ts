@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import type { User } from "@/lib/domain";
 import { hardNavigate } from "./auth-client";
+import type * as evals from "@/server/evals";
 import type * as sync from "@/server/regulations/sync";
 import type * as svc from "@/server/service";
 
@@ -18,6 +19,9 @@ export type PolicyDetail = Result<typeof svc.policyDetail>;
 export type LawList = Result<typeof sync.listLaws>;
 export type LawDetail = Result<typeof sync.lawDetail>;
 export type ActivePolicies = Result<typeof svc.activePolicies>;
+export type EvalRun = Omit<Result<typeof evals.listRuns>[number], "caseIds">;
+export type EvalRunList = { aiEnabled: boolean; runs: EvalRun[] };
+export type EvalRunDetail = Result<typeof evals.runDetail>;
 export type AuditItem = Result<typeof svc.auditLog>[number];
 
 const UserContext = createContext<User | null>(null);
@@ -46,3 +50,7 @@ export function useApi<T>(path: string | null, config?: SWRConfiguration<T, Erro
   // Keyed by user, so a new sign-in never shows someone else's cached data.
   return useSWR<T, Error>(path && [path, user.id], () => api<T>(path!), config);
 }
+
+/** Every reviewer page uses this through the sidebar, so it only polls while something is running. */
+export const useRuns = (enabled = true) =>
+  useApi<EvalRunList>(enabled ? "/evals/runs" : null, { refreshInterval: (d) => (d?.runs.some((r) => r.status === "running") ? 3000 : 0) });
