@@ -153,11 +153,11 @@ describe("access", () => {
   it("keeps evals to reviewers", async () => {
     expect((await call(null, "/evals/runs")).status).toBe(401);
     expect((await call("maya", "/evals/runs")).status).toBe(403);
-    expect((await call("jordan", "/evals/runs", { dataset: "all", withAi: false })).status).toBe(403);
-    const r = await call("priya", "/evals/runs", { dataset: "all", withAi: false });
+    expect((await call("jordan", "/evals/runs", { dataset: "all", model: null })).status).toBe(403);
+    const r = await call("priya", "/evals/runs", { dataset: "all", model: null });
     expect(r.status).toBe(201);
     expect((await call("priya", `/evals/runs/${r.json.id}`)).json.checked).toBe(60);
-    expect((await call("priya", "/evals/runs", { dataset: "nope", withAi: false })).status).toBe(400);
+    expect((await call("priya", "/evals/runs", { dataset: "nope", model: null })).status).toBe(400);
     expect((await call("priya", "/evals/runs/999999")).status).toBe(404);
   });
 

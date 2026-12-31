@@ -6,7 +6,7 @@ import { sourceOf } from "@/lib/sources";
 const key = () => process.env.OPENROUTER_API_KEY?.trim();
 export const aiEnabled = () => !!key();
 
-/** Any OpenRouter model that supports structured outputs works here. */
+/** What submissions are screened with. Any OpenRouter model that supports structured outputs works here. */
 export const aiModel = () => process.env.OPENROUTER_MODEL?.trim() || "anthropic/claude-opus-5.6";
 
 const outputFor = (ids: string[]) =>
@@ -71,10 +71,10 @@ function retryDelay(status: number, headers: Headers, attempt: number): number |
 }
 
 /** One answer from OpenRouter, as JSON in the given shape. Waits and asks again when it's limiting requests. */
-async function complete(schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
+async function complete(model: string, schema: object, messages: { role: "system" | "user"; content: string }[]): Promise<unknown> {
   const giveUpAt = Date.now() + MAX_WAIT;
   const request = JSON.stringify({
-    model: aiModel(),
+    model,
     messages,
     max_tokens: 16000,
     reasoning: { effort: "low" },
@@ -115,14 +115,14 @@ async function complete(schema: object, messages: { role: "system" | "user"; con
  * Checks copy against the library policies that apply to it. Only ever adds findings: it cannot
  * approve, dismiss, or lower the severity of anything, and severity and citation come from the library.
  */
-export async function aiScan(input: ScanInput, policies: Policy[], known: RawFinding[]): Promise<RawFinding[]> {
+export async function aiScan(input: ScanInput, policies: Policy[], known: RawFinding[], model = aiModel()): Promise<RawFinding[]> {
   if (!policies.length) return [];
   const library = policies.map((p) => ({
     id: p.id, title: p.title, severity: p.severity, check: p.check === "judgement" ? "judgement" : "wording", requirement: p.requirement, citation: p.citation,
     law: p.basis.map((b) => ({ citation: sourceOf(b.sourceId)?.citation, text: b.quote })),
   }));
   const output = outputFor(policies.map((p) => p.id));
-  const { findings } = output.parse(await complete(z.toJSONSchema(output), [
+  const { findings } = output.parse(await complete(model, z.toJSONSchema(output), [
     { role: "system", content: `${SYSTEM}\n\nCompliance library:\n${JSON.stringify(library, null, 1)}` },
     {
       role: "user",

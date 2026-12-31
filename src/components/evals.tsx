@@ -3,13 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LABELS } from "@/lib/domain";
 import { DATASETS, type EvalCase, type Origin } from "@/lib/evals";
+import { modelName } from "@/lib/models";
 import type { EvalRun } from "./client";
 import { Chip } from "./ui";
 
 export const ORIGIN: Record<Origin, string> = { quoted: "Real ad, quoted", described: "Real case, our wording", written: "Written example" };
 export const datasetName = (id: string) => DATASETS.find((d) => d.id === id)?.name ?? id;
 export const scoreText = (n: number, of: number) => (of ? `${n} of ${of}` : "–");
-export const checkedWith = (r: Pick<EvalRun, "model">) => (r.model ? "Wording and AI" : "Wording only");
+export const checkedWith = (r: Pick<EvalRun, "model">) => (r.model ? `Wording and ${modelName(r.model)}` : "Wording only");
 
 const TABS = [["/evals", "Runs"], ["/evals/datasets", "Datasets"]];
 export function EvalTabs() {

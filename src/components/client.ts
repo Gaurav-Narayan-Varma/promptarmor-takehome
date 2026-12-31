@@ -20,7 +20,7 @@ export type LawList = Result<typeof sync.listLaws>;
 export type LawDetail = Result<typeof sync.lawDetail>;
 export type ActivePolicies = Result<typeof svc.activePolicies>;
 export type EvalRun = Omit<Result<typeof evals.listRuns>[number], "caseIds">;
-export type EvalRunList = { aiEnabled: boolean; runs: EvalRun[] };
+export type EvalRunList = { aiEnabled: boolean; /** The one submissions use is first. */ models: string[]; runs: EvalRun[] };
 export type EvalRunDetail = Result<typeof evals.runDetail>;
 export type AuditItem = Result<typeof svc.auditLog>[number];
 

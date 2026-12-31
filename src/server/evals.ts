@@ -1,6 +1,7 @@
 import { and, desc, eq, getTableColumns, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { User } from "@/lib/domain";
 import { DATASETS, EVALS, judge, type EvalCase, type Hit } from "@/lib/evals";
+import { MODELS } from "@/lib/models";
 import { inScope, scan, type Policy, type RawFinding } from "@/lib/rules";
 import { AiError, aiEnabled, aiModel, aiScan } from "./ai";
 import type { Db } from "./db";
@@ -18,6 +19,9 @@ const cutOff = () => new Date(Date.now() - LIFETIME);
 const statusOf = (r: Run) => (r.status === "running" && r.activeSince < cutOff() ? "stopped" : r.status);
 const isTaken = (e: unknown): boolean =>
   e instanceof Error && ((e as { code?: string }).code === "23505" || isTaken(e.cause));
+
+/** The model submissions use comes first, listed or not. */
+export const evalModels = () => [...new Set([aiModel(), ...MODELS.map((m) => m.id)])];
 
 const count = (where: ReturnType<typeof sql>) => sql<number>`(count(*) filter (where ${where}))::int`;
 
@@ -56,10 +60,10 @@ export async function runDetail(db: Db, id: number) {
 
 const toHit = ({ ruleId, title, quote }: RawFinding): Hit => ({ ruleId, title, quote });
 
-async function check(c: EvalCase, policies: Policy[], withAi: boolean) {
+async function check(c: EvalCase, policies: Policy[], model: string | null) {
   const scoped = policies.filter((p) => inScope(p, c));
   const wording = scan(c, scoped);
-  const hits = [...wording, ...(withAi ? await aiScan(c, scoped, wording) : [])].map(toHit);
+  const hits = [...wording, ...(model ? await aiScan(c, scoped, wording, model) : [])].map(toHit);
   return { hits, verdict: judge(c, hits), error: null };
 }
 
@@ -67,23 +71,24 @@ async function check(c: EvalCase, policies: Policy[], withAi: boolean) {
  * Starts a run. Wording checks finish here. A run with AI hands back the slow part, for the
  * caller to do after replying. Every result is saved as it arrives, so nothing depends on a page staying open.
  */
-export async function startRun(db: Db, user: User, datasetId: string, withAi: boolean): Promise<{ id: number; work?: () => Promise<void> }> {
+export async function startRun(db: Db, user: User, datasetId: string, model: string | null): Promise<{ id: number; work?: () => Promise<void> }> {
   const dataset = DATASETS.find((d) => d.id === datasetId);
   if (!dataset) throw new AppError(404, "Dataset not found.");
-  if (withAi && !aiEnabled()) throw new AppError(409, "AI screening is off.");
+  if (model && !aiEnabled()) throw new AppError(409, "AI screening is off.");
+  if (model && !evalModels().includes(model)) throw new AppError(400, "Choose a model from the list.");
   const { policies, revision } = await library(db);
   const now = new Date();
   const values = { dataset: dataset.id, caseIds: dataset.cases.map((c) => c.id), libraryRevision: revision, startedBy: user.id, startedAt: now, activeSince: now };
 
-  if (!withAi) {
-    const results = await Promise.all(dataset.cases.map(async (c) => ({ caseId: c.id, ...(await check(c, policies, false)) })));
+  if (!model) {
+    const results = await Promise.all(dataset.cases.map(async (c) => ({ caseId: c.id, ...(await check(c, policies, null)) })));
     return db.transaction(async (tx) => {
       const [run] = await tx.insert(evalRuns).values({ ...values, status: "finished", finishedAt: new Date() }).returning();
       await tx.insert(evalResults).values(results.map((r) => ({ runId: run.id, ...r })));
       return { id: run.id };
     });
   }
-  const run = await claim(db, async (tx) => (await tx.insert(evalRuns).values({ ...values, model: aiModel(), status: "running" }).returning())[0]);
+  const run = await claim(db, async (tx) => (await tx.insert(evalRuns).values({ ...values, model, status: "running" }).returning())[0]);
   return { id: run.id, work: () => work(db, run, policies) };
 }
 
@@ -93,9 +98,8 @@ export async function resumeRun(db: Db, id: number): Promise<() => Promise<void>
   if (!run) throw new AppError(404, "Eval run not found.");
   if (!aiEnabled()) throw new AppError(409, "AI screening is off.");
   const { policies, revision } = await library(db);
-  // One score has to come from one library and one model.
+  // One score has to come from one library. The model is the run's own, so that can't change.
   if (run.libraryRevision !== revision) throw new AppError(409, "Your policies have changed since this run. Start a new one instead.");
-  if (run.model !== aiModel()) throw new AppError(409, "This run used a different AI model. Start a new one instead.");
   const next = await claim(db, async (tx) => {
     const [row] = await tx
       .update(evalRuns)
@@ -130,7 +134,7 @@ async function work(db: Db, run: Run, policies: Policy[]) {
     while (Date.now() < stopAt) {
       const c = queue.shift();
       if (!c) return;
-      const result = await check(c, policies, true).catch((e) => {
+      const result = await check(c, policies, run.model).catch((e) => {
         console.error(`Eval ${run.id}, ${c.id} failed`, e);
         return { hits: [], verdict: null, error: e instanceof AiError ? e.message : "The AI check didn't finish." };
       });

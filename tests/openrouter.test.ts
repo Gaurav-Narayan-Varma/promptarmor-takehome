@@ -36,6 +36,9 @@ it("uses another model when one is set", async () => {
   answer('{"findings":[]}');
   expect(await run()).toEqual([]);
   expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe("anthropic/claude-sonnet-5.6");
+  answer('{"findings":[]}');
+  await aiScan(input, policies, [], "openai/gpt-6.2-sol");
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("openai/gpt-6.2-sol");
 });
 
 it("explains key and credit problems", async () => {

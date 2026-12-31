@@ -12,6 +12,7 @@ vi.stubEnv("DATABASE_URL", "");
 const { getDb } = await import("@/server/db");
 const { listRuns, resumeRun, runDetail, startRun } = await import("@/server/evals");
 const { evalRuns, policyVersions } = await import("@/server/schema");
+const OPUS = "anthropic/claude-opus-5.6";
 const priya = USERS.find((u) => u.id === "priya")!;
 
 it("has 10 violations and 10 compliant ads per product", () => {
@@ -54,20 +55,20 @@ describe("runs", () => {
   it("finishes wording checks straight away, without the AI", async () => {
     const db = await getDb();
     on.ai = false;
-    const { id, work } = await startRun(db, priya, "all", false);
+    const { id, work } = await startRun(db, priya, "all", null);
     expect(work).toBeUndefined();
     expect(await runDetail(db, id)).toMatchObject({ status: "finished", model: null, checked: 60, failed: 0, violations: 30, compliant: 30, starter: "Priya Shah", libraryChanged: false });
     expect(aiScan).not.toHaveBeenCalled();
-    await expect(startRun(db, priya, "all", true)).rejects.toThrow("off");
-    await expect(startRun(db, priya, "nope", false)).rejects.toThrow("not found");
+    await expect(startRun(db, priya, "all", OPUS)).rejects.toThrow("off");
+    await expect(startRun(db, priya, "nope", null)).rejects.toThrow("not found");
   });
 
   it("saves AI results as they arrive, and allows one AI run at a time", async () => {
     const db = await getDb();
     aiScan.mockImplementation(async (input) => (input.body === "No hidden fees" ? [{ ruleId: "clear-disclosures", title: "t", quote: "No hidden fees" }] : []));
-    const { id, work } = await startRun(db, priya, "real", true);
+    const { id, work } = await startRun(db, priya, "real", OPUS);
     expect((await listRuns(db))[0]).toMatchObject({ id, status: "running", checked: 0, total: 25 });
-    await expect(startRun(db, priya, "all", true)).rejects.toThrow("still going");
+    await expect(startRun(db, priya, "all", OPUS)).rejects.toThrow("still going");
     await expect(resumeRun(db, id)).rejects.toThrow("already going");
     await work!();
     const run = await runDetail(db, id);
@@ -78,10 +79,22 @@ describe("runs", () => {
     expect(policies.map((p: { id: string }) => p.id)).not.toContain("fixed-rate");
   });
 
+  it("runs and resumes on the model that was picked", async () => {
+    const db = await getDb();
+    const haiku = "anthropic/claude-haiku-5.5";
+    await expect(startRun(db, priya, "credit_card", "openai/gpt-6.2-astra-pro")).rejects.toThrow("from the list");
+    aiScan.mockRejectedValueOnce(new Error("x"));
+    const { id, work } = await startRun(db, priya, "credit_card", haiku);
+    await work!();
+    await (await resumeRun(db, id))();
+    expect(await runDetail(db, id)).toMatchObject({ model: haiku, checked: 20 });
+    expect(new Set(aiScan.mock.calls.map((c) => c[3]))).toEqual(new Set([haiku]));
+  });
+
   it("keeps good answers and checks only the failed ads again", async () => {
     const db = await getDb();
     aiScan.mockRejectedValueOnce(new Error("secret detail")).mockRejectedValueOnce(new Error("x"));
-    const { id, work } = await startRun(db, priya, "credit_card", true);
+    const { id, work } = await startRun(db, priya, "credit_card", OPUS);
     await work!();
     const first = await runDetail(db, id);
     expect(first).toMatchObject({ status: "finished", checked: 18, failed: 2 });
@@ -94,7 +107,7 @@ describe("runs", () => {
 
   it("shows a run that was cut off as stopped, and lets it or another start", async () => {
     const db = await getDb();
-    const { id } = await startRun(db, priya, "credit_card", true); // its work never runs
+    const { id } = await startRun(db, priya, "credit_card", OPUS); // its work never runs
     await db.update(evalRuns).set({ activeSince: new Date(Date.now() - 400_000) }).where(eq(evalRuns.id, id));
     expect((await runDetail(db, id)).status).toBe("stopped");
     await (await resumeRun(db, id))();
@@ -104,7 +117,7 @@ describe("runs", () => {
   it("won't mix two versions of the library in one score", async () => {
     const db = await getDb();
     aiScan.mockRejectedValueOnce(new Error("x"));
-    const { id, work } = await startRun(db, priya, "credit_card", true);
+    const { id, work } = await startRun(db, priya, "credit_card", OPUS);
     await work!();
     const [v] = await db.select().from(policyVersions).limit(1);
     await db.insert(policyVersions).values({ policyId: v.policyId, version: 99, snapshot: v.snapshot, note: "test", actor: "priya" });

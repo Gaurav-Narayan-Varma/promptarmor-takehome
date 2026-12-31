@@ -221,12 +221,12 @@ app.post("/laws/sync", async (c) => {
   return c.json({ id }, 202);
 });
 
-app.get("/evals/runs", async (c) => c.json({ aiEnabled: aiEnabled(), runs: await evals.listRuns(await getDb()) }));
+app.get("/evals/runs", async (c) => c.json({ aiEnabled: aiEnabled(), models: evals.evalModels(), runs: await evals.listRuns(await getDb()) }));
 app.get("/evals/runs/:id", async (c) => c.json(await evals.runDetail(await getDb(), idOf(c.req.param("id")))));
-app.post("/evals/runs", json(z.object({ dataset: z.enum(DATASETS.map((d) => d.id), "Choose a dataset."), withAi: z.boolean() })), async (c) => {
+app.post("/evals/runs", json(z.object({ dataset: z.enum(DATASETS.map((d) => d.id), "Choose a dataset."), model: z.string().max(100).nullable() })), async (c) => {
   const db = await getDb();
-  const { dataset, withAi } = c.req.valid("json");
-  const { id, work } = await evals.startRun(db, c.var.user, dataset, withAi);
+  const { dataset, model } = c.req.valid("json");
+  const { id, work } = await evals.startRun(db, c.var.user, dataset, model);
   if (work) after(work);
   return c.json({ id }, 201);
 });

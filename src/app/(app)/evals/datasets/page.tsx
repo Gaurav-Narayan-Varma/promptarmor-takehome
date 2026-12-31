@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRuns } from "@/components/client";
-import { EvalTabs, scoreText } from "@/components/evals";
+import { EvalTabs, checkedWith, scoreText } from "@/components/evals";
 import { ReviewerOnly } from "@/components/shell";
 import { PageHead, relative } from "@/components/ui";
 import { DATASETS } from "@/lib/evals";
@@ -32,7 +32,7 @@ function Datasets() {
                   <td className="td max-w-sm"><Link href={`/evals/datasets/${d.id}`} className="font-medium after:absolute after:inset-0">{d.name}</Link><span className="mt-0.5 block text-xs text-muted">{d.about}</span></td>
                   <td className="td tabular-nums">{bad}</td>
                   <td className="td tabular-nums">{d.cases.length - bad}</td>
-                  <td className="td">{last ? <>{parts || "No ads scored"}<span className="mt-0.5 block text-xs text-muted">{last.model ? "Wording and AI" : "Wording only"}, {relative(last.startedAt)}</span></> : <span className="text-muted">{data ? "Never run" : ""}</span>}</td>
+                  <td className="td">{last ? <>{parts || "No ads scored"}<span className="mt-0.5 block text-xs text-muted">{checkedWith(last)}, {relative(last.startedAt)}</span></> : <span className="text-muted">{data ? "Never run" : ""}</span>}</td>
                 </tr>
               );
             })}

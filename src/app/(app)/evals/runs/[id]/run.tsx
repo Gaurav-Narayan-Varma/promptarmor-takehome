@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api, useApi, useRuns, type EvalRunDetail, type PolicyList } from "@/components/client";
-import { CaseItem, RunStatus, checkedWith, datasetName, scoreText } from "@/components/evals";
+import { CaseItem, RunStatus, datasetName, scoreText } from "@/components/evals";
 import { ReviewerOnly } from "@/components/shell";
 import { Chip, ErrorNote, Loading, PageHead, dateTime } from "@/components/ui";
 import { LABELS, PRODUCTS } from "@/lib/domain";
 import { EVALS, type Verdict } from "@/lib/evals";
+import { modelName } from "@/lib/models";
 
 export function RunPage({ id }: { id: string }) {
   return <ReviewerOnly><Run id={id} /></ReviewerOnly>;
@@ -63,7 +64,7 @@ function Run({ id }: { id: string }) {
       <PageHead title={datasetName(run.dataset)} sub={`Run ${run.id}, started by ${run.starter} on ${dateTime(run.startedAt)}`}>
         <div className="flex items-center gap-3">
           <RunStatus run={run} />
-          {!running && <Link href={`/evals/new?dataset=${run.dataset}`} className="btn">Run again</Link>}
+          {!running && <Link href={`/evals/new?dataset=${run.dataset}${run.model ? `&model=${run.model}` : ""}`} className="btn">Run again</Link>}
         </div>
       </PageHead>
       {running && (
@@ -85,7 +86,7 @@ function Run({ id }: { id: string }) {
       <dl className="panel mb-6 grid divide-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
         <Stat label="Violations caught" value={scoreText(run.caught, run.violations)} note="Flagged under a policy the ad breaks" />
         <Stat label="Compliant ads passed" value={scoreText(run.passed, run.compliant)} note="Nothing flagged at all" />
-        <Stat label="Checked with" value={checkedWith(run)} note={run.model ?? "No AI used"} />
+        <Stat label="Checked with" value={run.model ? "Wording and AI" : "Wording only"} note={run.model ? modelName(run.model) : "No AI used"} />
       </dl>
       <div className="panel mb-6 overflow-x-auto">
         <table className="w-full min-w-[640px]">
