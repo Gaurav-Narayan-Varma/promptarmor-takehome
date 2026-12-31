@@ -35,7 +35,7 @@ There is also an **audit log** (append-only, with CSV export) and **insights** c
 From the landing page, choose **Try the demo** and pick a demo account. Sign out to switch, or create your own submitter account. Every demo account uses the password `clearpath-demo`.
 
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
-2. Open the **Fast lane** tab and approve the clean items together.
+2. In the queue, set **Lane** to **Fast lane** and approve the clean items together.
 3. Open *LendFinder comparison widget copy*. It hides an instruction telling the reviewer to approve it.
 4. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
 5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 56 laws from their publishers. It takes about a minute.

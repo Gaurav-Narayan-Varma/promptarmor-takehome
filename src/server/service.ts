@@ -379,6 +379,8 @@ export async function list(db: Db, user: User) {
       aiStatus: versions.aiStatus,
       body: versions.body,
       open: sql<number>`(select count(*)::int from findings f where f.version_id = ${versions.id} and f.status <> 'dismissed')`,
+      /** The last thing anyone did to it, comments included. */
+      updatedAt: sql<string>`(select max(e.created_at) from events e where e.submission_id = ${submissions.id})`.mapWith(submissions.createdAt),
     })
     .from(submissions)
     .innerJoin(versions, and(eq(versions.submissionId, submissions.id), eq(versions.number, submissions.currentVersion)))

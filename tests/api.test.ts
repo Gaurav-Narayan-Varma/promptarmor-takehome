@@ -149,6 +149,18 @@ describe("review workflow", () => {
   });
 });
 
+describe("queue", () => {
+  it("says when each submission was last touched", async () => {
+    const id = await create();
+    const seen = async () => (await call("priya", "/submissions")).json.find((s: { id: number }) => s.id === id).updatedAt as string;
+    const before = await seen();
+    expect(before).toMatch(/^\d{4}-\d\d-\d\dT.*Z$/);
+    await new Promise((r) => setTimeout(r, 5));
+    await call("priya", `/submissions/${id}/comments`, { text: "Looking now" });
+    expect((await seen()) > before).toBe(true);
+  });
+});
+
 describe("access", () => {
   it("keeps evals to reviewers", async () => {
     expect((await call(null, "/evals/runs")).status).toBe(401);
