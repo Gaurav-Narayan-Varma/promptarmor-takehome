@@ -36,10 +36,11 @@ Sign in with one of the demo accounts below, using the password `clearpath-demo`
 
 | Email | Who |
 | --- | --- |
-| `priya@clearpath.example` | Priya, compliance reviewer |
+| `priya@clearpath.example` | Priya, compliance reviewer and workspace owner |
 | `tom@clearpath.example` | Tom, compliance reviewer |
-| `maya@clearpath.example` | Maya, growth marketing |
-| `jordan@lendfinder.example` | Jordan, affiliate at LendFinder |
+| `maya@clearpath.example` | Maya, internal marketer |
+| `jordan@lendfinder.example` | Jordan, corporate affiliate at LendFinder |
+| `alex@moneywithalex.example` | Alex, independent affiliate |
 
 1. As **Priya** (compliance), open *Holiday debt payoff listicle*. Confirm a finding, draft the note, and request changes.
 2. In the queue, set **Priority** to **Low** and approve the clean items together.
@@ -47,6 +48,7 @@ Sign in with one of the demo accounts below, using the password `clearpath-demo`
 4. In **Library**, add a policy that flags a phrase. The preview shows what it would catch, and saving it re-screens the queue.
 5. In **Library > Laws and regulations**, choose **Check for changes** to fetch all 30 laws from their publishers. It takes about a minute.
 6. As **Jordan** (affiliate), revise *LendFinder newsletter feature*. Jordan sees only LendFinder's work.
+7. As **Priya**, open **Team** and change what someone can do.
 
 ## Run it
 
@@ -108,6 +110,7 @@ src/server/auth.ts     Better Auth: email and password, sessions, roles
 src/server/api.ts      Hono routes, validation, role checks
 src/server/service.ts  Workflow and transactions
 src/server/ai.ts       AI screening
+src/server/team.ts     Workspace members and role changes
 src/server/regulations Fetching the law, comparing it, flagging policies, and drafting suggestions
 ```
 
@@ -120,14 +123,15 @@ Decisions worth knowing about:
 - **Failure means more review, not less.** If AI screening fails, the item is never low priority and the reviewer is told.
 - **Decisions are tied to a version.** Approving a version that has since changed is refused, and batch approval rechecks every item.
 - **Eval runs work in the background** with Next.js `after()`, saving each result to Postgres. The host stops background work after five minutes, so a longer run ends as "stopped" and someone has to resume it. It keeps the answers it has. A job queue such as Inngest would resume by itself.
-- **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is a submitter who sees only their own work. Reviewer access has to be granted in the database (`role` in `users`).
+- **Roles come from the session.** A request can't set its own role or partner, and anyone who signs up is an independent affiliate who sees only their own work. The workspace owner changes roles on the Team tab, and each change is kept in an append-only table.
 - **The audit log is append-only in the database**, enforced by a trigger as well as the API.
 
 ## Assumptions and limits
 
 - **State law is out of scope on purpose.** Federal law covers all three products, and one state's rules would add checks to every review without covering a national lender. A real launch needs the states. Submissions don't record where an ad runs, so that comes first, and then each state's policies apply only to its ads.
 - The demo accounts share one password, given in this README. Before real use, remove them (`USERS` in `src/lib/domain.ts` and the rows in `users`) and add SSO.
-- Email addresses aren't verified, and there is no password reset or screen for managing accounts yet.
+- Email addresses aren't verified, and there is no password reset. The owner can change roles, but can't invite or remove people, or hand over ownership, yet.
+- There is one workspace per deployment. Serving several lenders would mean scoping every table to a workspace.
 - The quoted law is official text, but each policy's summary, severity and scope are my reading of it, not legal advice. Compliance counsel should own them.
 - Some duties can't be judged from copy: how a mortgage partner is paid (RESPA) or whether a text list has consent (TCPA). These appear as reviewer checklist items.
 - US Code pages don't give an amendment date, so changes there are found only by comparing the text.

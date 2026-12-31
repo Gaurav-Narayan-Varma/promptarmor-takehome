@@ -1,9 +1,9 @@
 "use client";
-import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, type LucideIcon } from "lucide-react";
+import { BookOpenText, ChartNoAxesColumn, FilePlus2, FlaskConical, Inbox, LogOut, ScrollText, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import type { User } from "@/lib/domain";
+import { WORKSPACE, partnerName, roleLabel, type User } from "@/lib/domain";
 import { authClient, hardNavigate } from "./auth-client";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme";
@@ -14,6 +14,7 @@ const REVIEWER: NavItem[] = [
   ["/submissions", "Queue", Inbox],
   ["/library", "Library", BookOpenText],
   ["/evals", "Evals", FlaskConical],
+  ["/team", "Team", Users],
 ];
 /** Looking back at the work, rather than doing it. */
 const REPORTING: NavItem[] = [
@@ -23,6 +24,7 @@ const REPORTING: NavItem[] = [
 const SUBMITTER: NavItem[] = [
   ["/submissions", "My submissions", Inbox],
   ["/submit", "New submission", FilePlus2],
+  ["/team", "Team", Users],
 ];
 
 export function Shell({ user, children }: { user: User; children: React.ReactNode }) {
@@ -60,7 +62,10 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       <aside className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-canvas px-4 py-2.5 md:h-dvh md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:border-r md:border-b-0 md:px-3 md:py-4">
-        <Logo href="/submissions" className="md:px-2" />
+        <div>
+          <Logo href="/submissions" className="md:px-2" />
+          <p className="mt-2 hidden truncate px-2 text-xs text-muted md:block">{WORKSPACE}</p>
+        </div>
         <nav aria-label="Main" className="hidden md:mt-5 md:block">
           {main.map(sideLink)}
           {reporting.length > 0 && (
@@ -74,7 +79,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-medium text-on-brand">{user.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
           <div className="hidden min-w-0 flex-1 md:block">
             <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="truncate text-xs text-muted">{user.title}</p>
+            <p className="truncate text-xs text-muted">{user.owner ? "Workspace owner" : partnerName(user.partnerId ?? null) ?? roleLabel(user)}</p>
           </div>
           <ThemeToggle />
           <button onClick={signOut} aria-label="Sign out" title="Sign out" className="cursor-pointer rounded-md p-1.5 text-muted hover:bg-emphasis hover:text-ink"><LogOut className="size-4" aria-hidden /></button>

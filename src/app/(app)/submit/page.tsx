@@ -5,7 +5,7 @@ import { api, useUser } from "@/components/client";
 import { PosterDrop } from "@/components/poster";
 import { Preflight } from "@/components/preflight";
 import { ErrorNote, PageHead } from "@/components/ui";
-import { CHANNELS, LABELS, PARTNERS, PRODUCTS, partnerName, type Channel, type Product } from "@/lib/domain";
+import { CHANNELS, INDEPENDENT, LABELS, PARTNERS, PRODUCTS, partnerName, type Channel, type Product } from "@/lib/domain";
 
 export default function Submit() {
   const user = useUser();
@@ -22,7 +22,9 @@ export default function Submit() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const partnerId = user.partnerId ?? (channel === "affiliate" ? partner || null : null);
+  /** An affiliate’s partner comes from their account. */
+  const fixed = user.type === "internal" ? null : user.partnerId ?? INDEPENDENT;
+  const partnerId = fixed ?? (channel === "affiliate" ? partner || null : null);
   const input = useMemo(() => ({ body, product, channel, partnerId }), [body, product, channel, partnerId]);
 
   if (user.role !== "submitter") return <p className="text-sm text-muted">Reviewers can’t submit copy. Sign in with a marketing or affiliate account to do that.</p>;
@@ -53,8 +55,8 @@ export default function Submit() {
               <select id="product" className="field" value={product} onChange={(e) => setProduct(e.target.value as Product)}>{PRODUCTS.map((p) => <option key={p} value={p}>{LABELS[p]}</option>)}</select></div>
             <div><label className={label} htmlFor="channel">Channel</label>
               <select id="channel" className="field" value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>{CHANNELS.map((p) => <option key={p} value={p}>{LABELS[p]}</option>)}</select></div>
-            {user.partnerId ? (
-              <div><span className={label}>Partner</span><p className="py-2 text-sm">{partnerName(user.partnerId)}</p></div>
+            {fixed ? (
+              <div><span className={label}>Partner</span><p className="py-2 text-sm">{partnerName(fixed)}</p></div>
             ) : channel === "affiliate" && (
               <div><label className={label} htmlFor="partner">Partner</label>
                 <select id="partner" className="field" required value={partner} onChange={(e) => setPartner(e.target.value)}><option value="">Choose a partner</option>{PARTNERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>

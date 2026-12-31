@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useApi, type AuditItem } from "@/components/client";
 import { ReviewerOnly } from "@/components/shell";
 import { ErrorNote, Loading, PageHead, dateTime } from "@/components/ui";
-import { partnerName, userName } from "@/lib/domain";
+import { partnerName } from "@/lib/domain";
 
 export default function Page() {
   return <ReviewerOnly><Audit /></ReviewerOnly>;
@@ -45,7 +45,7 @@ function Audit() {
                 <td className="td whitespace-nowrap">{r.actor}<span className="block text-xs text-muted">{r.actorEmail}</span></td>
                 <td className="td whitespace-nowrap first-letter:uppercase">{r.type.replaceAll("_", " ")}</td>
                 <td className="td"><Link href={`/submissions/${r.submissionId}`} className="hover:underline">{r.title}</Link> <span className="text-muted">v{r.version}</span></td>
-                <td className="td max-w-md text-muted">{r.type === "assigned" ? userName(r.detail) : r.detail}</td>
+                <td className="td max-w-md text-muted">{r.detail}</td>
               </tr>
             ))}
           </tbody>

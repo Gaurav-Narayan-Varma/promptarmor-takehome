@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
-import type { Role, User } from "@/lib/domain";
+import type { MemberType, Role, User } from "@/lib/domain";
 import { getDb, type Db } from "./db";
 import { account, rateLimit, session, user, verification } from "./schema";
 
@@ -19,7 +19,7 @@ const create = (db: Db) =>
       protocol: hosts.length ? "https" : "http",
       fallback: hosts.length ? `https://${hosts[0]}` : "http://localhost:3000",
     },
-    // Anyone can sign up, but only ever as a submitter who sees their own work (see the role default below).
+    // Anyone can sign up, but only ever as an independent affiliate who sees their own work (see the defaults below).
     emailAndPassword: { enabled: true },
     // Names appear in the audit log, so they can't be changed after sign-up.
     disabledPaths: ["/update-user"],
@@ -38,7 +38,8 @@ const create = (db: Db) =>
       additionalFields: {
         // input: false means a request can never set these.
         role: { type: "string", required: true, input: false, defaultValue: "submitter" },
-        title: { type: "string", required: false, input: false, defaultValue: "Marketing" },
+        type: { type: "string", required: false, input: false, defaultValue: "independent_affiliate" },
+        owner: { type: "boolean", required: false, input: false, defaultValue: false },
         partnerId: { type: "string", required: false, input: false },
       },
     },
@@ -58,6 +59,6 @@ export function getAuth() {
 export async function sessionUser(headers: Headers): Promise<User | null> {
   const s = await (await getAuth()).api.getSession({ headers });
   if (!s) return null;
-  const { id, name, role, title, partnerId } = s.user;
-  return { id, name, role: role as Role, title: title ?? "", partnerId: partnerId ?? undefined };
+  const { id, name, role, type, partnerId, owner } = s.user;
+  return { id, name, role: role as Role, type: (type as MemberType) ?? null, partnerId: partnerId ?? undefined, owner: owner === true };
 }

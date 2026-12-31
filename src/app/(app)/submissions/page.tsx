@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { api, useApi, useUser, type ActivePolicies, type ListItem } from "@/components/client";
+import { api, useApi, useUser, type ActivePolicies, type ListItem, type Reviewers } from "@/components/client";
 import { Due, ErrorNote, Loading, PageHead, PriorityChip, StatusChip, relative } from "@/components/ui";
-import { LABELS, USERS, partnerName, userName, type Status } from "@/lib/domain";
+import { LABELS, partnerName, type Status } from "@/lib/domain";
 
 export default function Home() {
   const user = useUser();
@@ -41,6 +41,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
   /** Low priority is the only work that can be approved in a batch. */
   const fast = status === "in_review" && lane === "fast";
   const { data: lib } = useApi<ActivePolicies>(fast ? "/policies/active" : null);
+  const { data: people = [] } = useApi<Reviewers>("/reviewers");
   const needle = q.trim().toLowerCase();
   const rows = items
     .filter((i) =>
@@ -53,7 +54,7 @@ function Queue({ items, refresh }: { items: ListItem[]; refresh: () => Promise<u
   const filtered = !!needle || Object.keys(DEFAULTS).some((k) => filters[k as keyof typeof DEFAULTS] !== DEFAULTS[k as keyof typeof DEFAULTS]);
   const reviewers = {
     all: "Any reviewer", [user.id]: "Assigned to me", none: "Unassigned",
-    ...Object.fromEntries(USERS.filter((u) => u.role === "reviewer" && u.id !== user.id).map((u) => [u.id, u.name])),
+    ...Object.fromEntries(people.filter((u) => u.id !== user.id).map((u) => [u.id, u.name])),
   };
   const set = (change: Partial<typeof DEFAULTS>) => { setFilters((f) => ({ ...f, ...change })); setPicked(new Set()); };
 
@@ -154,7 +155,7 @@ function Table({ rows, fast, showStatus, picked, toggle }: { rows: ListItem[]; f
               <td className="td"><PriorityChip value={r.lane} /></td>
               <td className="td text-right tabular-nums">{r.riskScore}</td>
               <td className="td text-right tabular-nums">{r.aiStatus === "pending" ? "Screening…" : r.open}</td>
-              <td className="td whitespace-nowrap">{r.assignee ? userName(r.assignee) : <span className="text-muted">Unassigned</span>}</td>
+              <td className="td whitespace-nowrap">{r.assignee ? r.assigneeName ?? r.assignee : <span className="text-muted">Unassigned</span>}</td>
               <td className="td whitespace-nowrap text-muted">{relative(r.updatedAt)}</td>
             </tr>
           ))}

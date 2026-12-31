@@ -2,7 +2,7 @@
 import { useApi, type Insights } from "@/components/client";
 import { ReviewerOnly } from "@/components/shell";
 import { Loading, PageHead, percent } from "@/components/ui";
-import { partnerName, userName } from "@/lib/domain";
+import { partnerName } from "@/lib/domain";
 
 export default function Page() {
   return <ReviewerOnly><InsightsView /></ReviewerOnly>;
@@ -25,7 +25,7 @@ function InsightsView() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Bars title="Decisions per week" rows={d.weeks.map((w) => ({ label: `Week of ${day(w.start)}`, value: w.value }))} />
         <Bars title="Most common issues" rows={d.topIssues.map((t) => ({ label: t.key, value: t.value }))} />
-        <Bars title="Decisions by reviewer" rows={d.byReviewer.map((t) => ({ label: userName(t.key), value: t.value }))} />
+        <Bars title="Decisions by reviewer" rows={d.byReviewer.map((t) => ({ label: t.name, value: t.value }))} />
         <section className="panel p-5">
           <h2 className="mb-3 text-sm font-semibold">Partners</h2>
           <table className="w-full text-sm">

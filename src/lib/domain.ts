@@ -27,36 +27,51 @@ export const LABELS: Record<string, string> = {
   fast: "Low",
   standard: "Medium",
   priority: "High",
+  reviewer: "Compliance reviewer",
+  internal: "Internal marketer",
+  corporate_affiliate: "Corporate affiliate",
+  independent_affiliate: "Independent affiliate",
 };
 
+/** Everyone who signs up joins this one workspace. */
+export const WORKSPACE = "ClearPath Financial";
+
 export type Role = "submitter" | "reviewer";
+export const MEMBER_TYPES = ["internal", "corporate_affiliate", "independent_affiliate"] as const;
+/** The kind of marketer a submitter is. It decides whose work they see, and whether their copy is screened as affiliate copy. */
+export type MemberType = (typeof MEMBER_TYPES)[number];
 export interface User {
   id: string;
   name: string;
   role: Role;
-  title: string;
-  /** Set for external affiliates, who only ever see their own submissions. */
+  /** Null for reviewers. */
+  type: MemberType | null;
+  /** The company a corporate affiliate works for. */
   partnerId?: string;
+  /** Can change what other people do. There is exactly one. */
+  owner: boolean;
 }
 
-/**
- * The accounts created with the sample data, and the reviewers work can be assigned to.
- * Who is signed in comes from the session, never this list.
- */
+/** The accounts created with the sample data. Who is signed in comes from the session, never this list. */
 export const USERS: (User & { email: string })[] = [
-  { id: "priya", name: "Priya Shah", email: "priya@clearpath.example", role: "reviewer", title: "Compliance reviewer" },
-  { id: "tom", name: "Tom Alvarez", email: "tom@clearpath.example", role: "reviewer", title: "Compliance reviewer" },
-  { id: "maya", name: "Maya Chen", email: "maya@clearpath.example", role: "submitter", title: "Growth marketing" },
-  { id: "jordan", name: "Jordan Lee", email: "jordan@lendfinder.example", role: "submitter", title: "Affiliate, LendFinder", partnerId: "lendfinder" },
+  { id: "priya", name: "Priya Shah", email: "priya@clearpath.example", role: "reviewer", type: null, owner: true },
+  { id: "tom", name: "Tom Alvarez", email: "tom@clearpath.example", role: "reviewer", type: null, owner: false },
+  { id: "maya", name: "Maya Chen", email: "maya@clearpath.example", role: "submitter", type: "internal", owner: false },
+  { id: "jordan", name: "Jordan Lee", email: "jordan@lendfinder.example", role: "submitter", type: "corporate_affiliate", partnerId: "lendfinder", owner: false },
+  { id: "alex", name: "Alex Rivera", email: "alex@moneywithalex.example", role: "submitter", type: "independent_affiliate", owner: false },
 ];
 
 export type PartnerTier = "low" | "medium" | "high";
+/** Stands in for a company on copy from people who work for themselves. Nobody vouches for them, so they carry the most risk. */
+export const INDEPENDENT = "independent";
 export const PARTNERS: { id: string; name: string; tier: PartnerTier }[] = [
   { id: "lendfinder", name: "LendFinder", tier: "medium" },
   { id: "cardcompass", name: "CardCompass", tier: "low" },
   { id: "quickcash", name: "QuickCash Deals", tier: "high" },
   { id: "homewise", name: "HomeWise Blog", tier: "medium" },
+  { id: INDEPENDENT, name: "Independent affiliate", tier: "high" },
 ];
+export const COMPANIES = PARTNERS.filter((p) => p.id !== INDEPENDENT);
 
-export const userName = (id: string | null) => USERS.find((u) => u.id === id)?.name ?? id ?? "Unassigned";
+export const roleLabel = (u: Pick<User, "role" | "type">) => LABELS[u.role === "reviewer" ? "reviewer" : u.type ?? "independent_affiliate"];
 export const partnerName = (id: string | null) => PARTNERS.find((p) => p.id === id)?.name ?? null;

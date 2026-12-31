@@ -7,6 +7,7 @@ import type * as evals from "@/server/evals";
 import type * as suggest from "@/server/regulations/suggest";
 import type * as sync from "@/server/regulations/sync";
 import type * as svc from "@/server/service";
+import type * as members from "@/server/team";
 
 /** What a value looks like after a trip through JSON. */
 type Wire<T> = T extends Date ? string : T extends (infer U)[] ? Wire<U>[] : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
@@ -15,6 +16,8 @@ export type ListItem = Result<typeof svc.list>[number];
 export type Detail = Result<typeof svc.detail>;
 export type Finding = Detail["versions"][number]["findings"][number];
 export type Insights = Result<typeof svc.insights>;
+export type Team = Result<typeof members.team>;
+export type Reviewers = Result<typeof members.reviewers>;
 export type PolicyList = Result<typeof svc.listPolicies>;
 export type PolicyDetail = Result<typeof svc.policyDetail>;
 export type LawList = Result<typeof sync.listLaws>;

@@ -1,5 +1,5 @@
 import { bigint, boolean, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
-import type { AiStatus, Channel, FindingStatus, Lane, Product, Role, Severity, Status } from "@/lib/domain";
+import type { AiStatus, Channel, FindingStatus, Lane, MemberType, Product, Role, Severity, Status } from "@/lib/domain";
 import type { Hit, Verdict } from "@/lib/evals";
 import type { Basis, Check, Policy, PolicySource, PolicyStatus } from "@/lib/rules";
 
@@ -223,10 +223,20 @@ export const user = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   role: text("role").$type<Role>().notNull().default("submitter"),
-  title: text("title").notNull().default(""),
+  type: text("member_type").$type<MemberType>(),
   partnerId: text("partner_id"),
+  owner: boolean("owner").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Append-only, like events: who was given which role, and by whom. */
+export const memberChanges = pgTable("member_changes", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  actor: text("actor").notNull(),
+  detail: text("detail").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });
 
 export const session = pgTable("sessions", {
@@ -374,6 +384,16 @@ ALTER TABLE laws ADD COLUMN IF NOT EXISTS draft_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS ai_started_at timestamptz;
 ALTER TABLE versions ADD COLUMN IF NOT EXISTS library_revision integer NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS policy_version integer;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS member_type text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS owner boolean NOT NULL DEFAULT false;
+-- Accounts from before marketers had types.
+UPDATE users SET member_type = CASE WHEN partner_id IS NOT NULL THEN 'corporate_affiliate' WHEN id = 'maya' THEN 'internal' ELSE 'independent_affiliate' END
+  WHERE role = 'submitter' AND member_type IS NULL;
+UPDATE users SET owner = true WHERE id = 'priya' AND NOT EXISTS (SELECT 1 FROM users WHERE owner);
+CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner ON users (owner) WHERE owner;
+CREATE TABLE IF NOT EXISTS member_changes (
+  id serial PRIMARY KEY, user_id text NOT NULL, actor text NOT NULL, detail text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE INDEX IF NOT EXISTS submissions_status_due ON submissions (status, due_at);
 CREATE UNIQUE INDEX IF NOT EXISTS posters_version ON posters (version_id);
 CREATE INDEX IF NOT EXISTS posters_uploader ON posters (uploaded_by, created_at);
@@ -383,6 +403,8 @@ CREATE INDEX IF NOT EXISTS law_versions_law ON law_versions (law_id, id);
 CREATE OR REPLACE FUNCTION events_append_only() RETURNS trigger AS $$
 BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER events_no_change BEFORE UPDATE OR DELETE ON events
+  FOR EACH ROW EXECUTE FUNCTION events_append_only();
+CREATE OR REPLACE TRIGGER member_changes_no_change BEFORE UPDATE OR DELETE ON member_changes
   FOR EACH ROW EXECUTE FUNCTION events_append_only();
 CREATE OR REPLACE TRIGGER policy_versions_no_change BEFORE UPDATE OR DELETE ON policy_versions
   FOR EACH ROW EXECUTE FUNCTION events_append_only();

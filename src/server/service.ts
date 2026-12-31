@@ -1,5 +1,5 @@
-import { and, desc, eq, getTableColumns, inArray, isNull, lt, ne, notInArray, sql } from "drizzle-orm";
-import type { AiStatus, Channel, Product, User } from "@/lib/domain";
+import { and, desc, eq, getTableColumns, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { INDEPENDENT, type AiStatus, type Channel, type Product, type User } from "@/lib/domain";
 import { approvalBlocker, assess, dueDate } from "@/lib/risk";
 import { LOCKED, inScope, scan, type Basis, type Policy, type RawFinding } from "@/lib/rules";
 import { quoteFound, sourceOf } from "@/lib/sources";
@@ -24,7 +24,7 @@ const effectiveAi = (v: Version): AiStatus =>
   v.aiStatus === "pending" && Date.now() - (v.aiStartedAt ?? v.createdAt).getTime() > AI_TIMEOUT ? "failed" : v.aiStatus;
 
 const canSee = (u: User, s: Submission) =>
-  u.role === "reviewer" || (u.partnerId ? s.partnerId === u.partnerId : s.submittedBy === u.id);
+  u.role === "reviewer" || s.submittedBy === u.id || (u.type === "corporate_affiliate" && !!u.partnerId && s.partnerId === u.partnerId);
 
 export async function load(db: Db, id: number, user: User) {
   const s = await db.query.submissions.findFirst({ where: eq(submissions.id, id) });
@@ -122,7 +122,8 @@ async function attachPoster(tx: Db, user: User, posterId: number | null | undefi
 }
 
 export async function createSubmission(db: Db, user: User, input: NewSubmission) {
-  const partnerId = user.partnerId ?? input.partnerId;
+  // Only our own marketers may say whose copy it is. For affiliates it comes from their account.
+  const partnerId = user.type === "internal" ? input.partnerId : user.type === "corporate_affiliate" ? user.partnerId ?? null : INDEPENDENT;
   if (input.channel === "affiliate" && !partnerId) throw new AppError(400, "Choose the affiliate partner.");
   const { body, posterId, ...rest } = input;
   return db.transaction(async (tx) => {
@@ -292,8 +293,13 @@ export async function decide(db: Db, user: User, id: number, version: number, de
 }
 
 export async function assign(db: Db, user: User, s: Submission, assignee: string | null) {
-  await db.update(submissions).set({ assignee }).where(eq(submissions.id, s.id));
-  await log(db, s, user.id, "assigned", assignee ?? "unassigned");
+  await db.transaction(async (tx) => {
+    // Holds their role still, so work can't land on someone who is losing it.
+    const [to] = assignee ? await tx.select({ role: users.role }).from(users).where(eq(users.id, assignee)).for("share") : [];
+    if (assignee && to?.role !== "reviewer") throw new AppError(400, "Choose a compliance reviewer.");
+    await tx.update(submissions).set({ assignee }).where(eq(submissions.id, s.id));
+    await log(tx, s, user.id, "assigned", assignee ?? "unassigned");
+  });
 }
 
 export const comment = (db: Db, user: User, s: Submission, text: string) => log(db, s, user.id, "comment", text);
@@ -396,9 +402,13 @@ export async function activePolicies(db: Db) {
 
 // ---- Reads ----
 
+/** An assignment stores who it went to by id. */
+const eventDetail = sql<string>`case when ${events.type} = 'assigned' then coalesce((select u.name from users u where u.id = ${events.detail}), ${events.detail}) else ${events.detail} end`;
+
 /** The same rule as canSee, as a query. */
 const visible = (u: User) =>
-  u.role === "reviewer" ? undefined : u.partnerId ? eq(submissions.partnerId, u.partnerId) : eq(submissions.submittedBy, u.id);
+  u.role === "reviewer" ? undefined
+    : or(eq(submissions.submittedBy, u.id), u.type === "corporate_affiliate" && u.partnerId ? eq(submissions.partnerId, u.partnerId) : undefined);
 
 export async function list(db: Db, user: User) {
   const rows = await db
@@ -407,6 +417,7 @@ export async function list(db: Db, user: User) {
       aiStatus: versions.aiStatus,
       body: versions.body,
       open: sql<number>`(select count(*)::int from findings f where f.version_id = ${versions.id} and f.status <> 'dismissed')`,
+      assigneeName: sql<string | null>`(select u.name from users u where u.id = ${submissions.assignee})`,
       /** The last thing anyone did to it, comments included. */
       updatedAt: sql<string>`(select max(e.created_at) from events e where e.submission_id = ${submissions.id})`.mapWith(submissions.createdAt),
     })
@@ -423,7 +434,7 @@ export async function detail(db: Db, user: User, id: number) {
   const [vs, history] = await Promise.all([
     db.select().from(versions).where(eq(versions.submissionId, id)).orderBy(versions.number),
     db
-      .select({ ...getTableColumns(events), actorName: users.name })
+      .select({ ...getTableColumns(events), detail: eventDetail, actorName: users.name })
       .from(events)
       .leftJoin(users, eq(users.id, events.actor))
       .where(eq(events.submissionId, id))
@@ -456,7 +467,7 @@ export async function auditLog(db: Db) {
       // Masked: enough to tell two people with the same name apart, without exposing addresses.
       actorEmail: sql<string | null>`regexp_replace(${users.email}, '^(.).*@', '\\1***@')`,
       type: events.type,
-      detail: events.detail,
+      detail: eventDetail,
       version: events.version,
       submissionId: submissions.id,
       title: submissions.title,
@@ -477,10 +488,11 @@ const median = (xs: number[]) => {
 
 /** Everything here is derived from the audit log, so the numbers can be traced to events. */
 export async function insights(db: Db, now = new Date()) {
-  const [subs, evs, fs] = await Promise.all([
+  const [subs, evs, fs, people] = await Promise.all([
     db.select().from(submissions),
     db.select().from(events).orderBy(events.id),
     db.select({ title: findings.title }).from(findings).where(inArray(findings.status, ["accepted", "open"])),
+    db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, db.select({ id: events.actor }).from(events))),
   ]);
   const DAY = 86_400_000;
   const DECISIONS = ["approved", "changes_requested", "rejected"];
@@ -513,7 +525,7 @@ export async function insights(db: Db, now = new Date()) {
     firstPassRate: first.length ? first.filter((d) => d.type === "approved").length / first.length : null,
     fastLaneShare: queue.length ? queue.filter((s) => s.lane === "fast").length / queue.length : null,
     weeks,
-    byReviewer: count(recent.map((d) => d.actor)),
+    byReviewer: count(recent.map((d) => d.actor)).map((r) => ({ ...r, name: people.find((p) => p.id === r.key)?.name ?? r.key })),
     topIssues: count(fs.map((f) => f.title)).slice(0, 6),
     partners: count(subs.flatMap((s) => (s.partnerId ? [s.partnerId] : []))).map(({ key, value }) => {
       const mine = first.filter((d) => subs.find((s) => s.id === d.submissionId)?.partnerId === key);

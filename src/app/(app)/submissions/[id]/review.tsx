@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, useApi, useUser, type Detail, type Finding, type ListItem } from "@/components/client";
+import { api, useApi, useUser, type Detail, type Finding, type ListItem, type Reviewers } from "@/components/client";
 import { Diff, MarkedCopy } from "@/components/copy";
 import { PosterDrop, PosterPanel } from "@/components/poster";
 import { Preflight } from "@/components/preflight";
 import { Breadcrumb, Due, ErrorNote, Loading, PriorityChip, SeverityChip, StatusChip, dateTime } from "@/components/ui";
-import { LABELS, USERS, partnerName, userName } from "@/lib/domain";
+import { LABELS, partnerName } from "@/lib/domain";
 import { approvalBlocker } from "@/lib/risk";
 
 const EVENT: Record<string, string> = {
@@ -22,6 +22,7 @@ export function Review({ id }: { id: string }) {
   const { data: s, error, mutate } = useApi<Detail>(`/submissions/${id}`, {
     refreshInterval: (d) => (d?.versions.at(-1)?.aiStatus === "pending" ? 3000 : 0),
   });
+  const { data: people = [] } = useApi<Reviewers>(user.role === "reviewer" ? "/reviewers" : null);
   const [shown, setShown] = useState<number | null>(null);
   const [compare, setCompare] = useState(false);
   const [active, setActive] = useState<number | null>(null);
@@ -72,7 +73,7 @@ export function Review({ id }: { id: string }) {
             <select className="rounded-md border border-line bg-control px-2 py-1.5" aria-label="Reviewer" value={s.assignee ?? ""} disabled={busy}
               onChange={(e) => act(`/submissions/${s.id}/assign`, { assignee: e.target.value || null })}>
               <option value="">Unassigned</option>
-              {USERS.filter((u) => u.role === "reviewer").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              {people.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           )}
         </div>
@@ -263,7 +264,7 @@ function Timeline({ s, busy, comment }: { s: Detail; busy: boolean; comment: (t:
           <li key={e.id} className="relative pb-5 pl-6">
             {i < s.events.length - 1 && <span aria-hidden className="absolute top-3 -bottom-1.5 left-[5px] w-px bg-line-strong" />}
             <span aria-hidden className={`absolute top-1.5 left-0.5 size-2 rounded-full ${DOT[e.type] ?? "bg-muted"}`} />
-            <p className="break-words"><span className="font-medium">{e.actorName ?? e.actor}</span> {EVENT[e.type] ?? e.type}{e.type === "assigned" && ` ${userName(e.detail)}`}</p>
+            <p className="break-words"><span className="font-medium">{e.actorName ?? e.actor}</span> {EVENT[e.type] ?? e.type}{e.type === "assigned" && ` ${e.detail}`}</p>
             <p className="mt-0.5 text-xs text-muted">
               <time dateTime={e.createdAt}>{dateTime(e.createdAt)}</time>{e.type !== "assigned" && `, version ${e.version}`}
             </p>

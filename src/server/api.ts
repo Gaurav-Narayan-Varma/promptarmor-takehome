@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
-import { CHANNELS, PARTNERS, PRODUCTS, USERS, partnerName, type User } from "@/lib/domain";
+import { CHANNELS, COMPANIES, MEMBER_TYPES, PARTNERS, PRODUCTS, partnerName, type User } from "@/lib/domain";
 import { timingSafeEqual } from "node:crypto";
 import { DATASETS } from "@/lib/evals";
 import { CHECKS } from "@/lib/rules";
@@ -14,6 +14,7 @@ import { MAX_IMAGE, addPoster, openPoster } from "./posters";
 import * as suggest from "./regulations/suggest";
 import * as sync from "./regulations/sync";
 import * as svc from "./service";
+import { reviewers, setMember, team } from "./team";
 
 type Env = { Variables: { user: User } };
 
@@ -110,6 +111,7 @@ const startAi = async (...versionIds: number[]) => {
   });
 };
 
+app.get("/team", async (c) => c.json(await team(await getDb(), c.var.user)));
 app.get("/policies/active", async (c) => c.json(await svc.activePolicies(await getDb())));
 
 /** Opening the queue or a submission picks up any screening that was left stranded. */
@@ -173,8 +175,13 @@ app.post("/submissions/:id/ai", async (c) => {
   return c.json({ ok: true });
 });
 
-const reviewerIds = USERS.filter((u) => u.role === "reviewer").map((u) => u.id);
-app.post("/submissions/:id/assign", json(z.object({ assignee: z.enum(reviewerIds).nullable() })), async (c) => {
+app.get("/reviewers", async (c) => c.json(await reviewers(await getDb())));
+app.post("/team/:id", json(z.object({ kind: z.enum(["reviewer", ...MEMBER_TYPES]), partnerId: z.enum(COMPANIES.map((p) => p.id), "Choose a company from the list.").nullable() })), async (c) => {
+  await setMember(await getDb(), c.var.user, c.req.param("id"), c.req.valid("json"));
+  return c.json({ ok: true });
+});
+
+app.post("/submissions/:id/assign", json(z.object({ assignee: z.string().max(100).nullable() })), async (c) => {
   const db = await getDb();
   await svc.assign(db, c.var.user, await svc.load(db, idOf(c.req.param("id")), c.var.user), c.req.valid("json").assignee);
   return c.json({ ok: true });
