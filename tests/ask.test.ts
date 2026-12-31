@@ -56,6 +56,15 @@ it("only ever gives the AI submissions the person can open", async () => {
   }
 });
 
+it("includes the riskiest open work even when the question doesn't name it", async () => {
+  await ask("priya", "Hello?");
+  const items = given().material.tickets.items as { status: string; risk: number; copy?: string; findings?: { writeInstead: string }[] }[];
+  const open = items.filter((t) => t.status === "In review" || t.status === "Changes requested");
+  const top = Math.max(...open.map((t) => t.risk));
+  expect(items.filter((t) => t.copy)).toHaveLength(5);
+  expect(items.find((t) => t.copy && t.risk === top)!.findings![0].writeInstead).toBeTruthy();
+});
+
 it("keeps drafts and flags with the compliance team", async () => {
   await call("priya", "/policies", { policy: { status: "draft", source: "company", severity: "high", title: "Secret draft", requirement: "Hush about it.", suggestion: "Say less.", citation: "MKT-99", products: [], channels: [], check: "flag", phrases: ["hush"], basis: [] } });
   await ask("priya", "What is the secret draft?");

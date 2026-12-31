@@ -88,11 +88,12 @@ export async function gather(db: Db, user: User, query: string) {
   const full = recent.map((t) => ({
     t,
     copy: t.body,
-    findings: fs.filter((f) => current.get(f.versionId) === t.id).map((f) => ({ title: f.title, severity: f.severity, status: f.status, quote: f.quote, why: f.rationale, reasonDismissed: f.resolution || undefined })),
+    findings: fs.filter((f) => current.get(f.versionId) === t.id).map((f) => ({ title: f.title, severity: f.severity, status: f.status, quote: f.quote, why: f.rationale, writeInstead: f.suggestion, reasonDismissed: f.resolution || undefined })),
     history: evs.filter((e) => e.submissionId === t.id).map((e) => `${when(e.createdAt)}: ${name(e.actor)} ${e.type.replaceAll("_", " ")}${e.detail ? `: ${e.type === "assigned" ? name(e.detail) : e.detail}` : ""} (version ${e.version})`),
   }));
-  const detailed = new Set((full.length <= 6 ? full
-    : rank(full, (f) => `${f.t.title} ${f.t.title} ticket ${f.t.id} ${LABELS[f.t.product]} ${LABELS[f.t.channel]} ${partnerName(f.t.partnerId) ?? ""} ${name(f.t.submittedBy)} ${f.copy} ${JSON.stringify(f.findings)} ${f.history.join(" ")}`, query)).slice(0, 6).map((f) => f.t.id));
+  // The best matches, and the riskiest open work, which a general question like "what's first?" is about without naming it.
+  const open = full.filter(({ t }) => t.status === "in_review" || t.status === "changes_requested").sort((a, b) => b.t.riskScore - a.t.riskScore);
+  const detailed = new Set([...rank(full, (f) => `${f.t.title} ${f.t.title} ticket ${f.t.id} ${LABELS[f.t.product]} ${LABELS[f.t.channel]} ${partnerName(f.t.partnerId) ?? ""} ${name(f.t.submittedBy)} ${f.copy} ${JSON.stringify(f.findings)} ${f.history.join(" ")}`, query).slice(0, 6), ...open.slice(0, 5)].map((f) => f.t.id));
   const now = new Date();
   const ticketItems = full.map(({ t, copy, findings, history }) => ({
     ref: ref({ kind: "submission", title: t.title, href: `/submissions/${t.id}` }),
